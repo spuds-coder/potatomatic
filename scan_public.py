@@ -15,6 +15,7 @@ import requests
 HERE = os.path.dirname(os.path.abspath(__file__))
 KOIOS = "https://api.koios.rest/api/v1"
 POLICY = "a5bb0e5bb275a573d744a021f9b3bff73595468e002755b447e01559"
+WAYUP_SCRIPT = "a76f0fb801a29f591e9871576508d85b0b5f3c38774f65032f58fdad"
 CONTRACT_PREFIX = "addr1zxnk7racqx3f7kg7npc4weggmpdskheu8pm57egr9av0mt"   # every WayUp listing address starts with this
 FIELDS = ["version", "background", "fur", "eyes", "ear_decoration", "hat", "neck", "mouth", "mouth_decoration", "glasses", "frame"]
 OUT = os.path.join(HERE, "market.json")
@@ -92,29 +93,18 @@ def write(listings):
 
 
 def scan():
-    # Dec 7: the server-side address filter stopped at exactly 500 rows, so read every holder of the collection
-    # (stable order, page by page) and keep the WayUp contract addresses here.
-    allrows, off = [], 0
+    # Dec 7: ask for the WayUp contract's UTxOs that hold a cash grab directly (about 6 s). The old holder-list
+    # query timed out on the free service.
+    flt = "asset_list=cs." + json.dumps([{"policy_id": POLICY}], separators=(",", ":"))
+    rows, off = [], 0
     while True:
-        page = kpost("policy_asset_addresses", {"_asset_policy": POLICY},
-                     f"?select=asset_name,payment_address&order=asset_name.asc,payment_address.asc&offset={off}&limit=1000")
-        if not page:
+        page = kpost("credential_utxos", {"_payment_credentials": [WAYUP_SCRIPT], "_extended": True},
+                     f"?{flt}&select=tx_hash,tx_index,address,datum_hash,inline_datum,asset_list&offset={off}&limit=1000")
+        rows += page; off += len(page)
+        if len(page) < 1000:
             break
-        allrows += page; off += len(page)
-        print(f"  holdings read: {len(allrows)} ({time.time() - START:.0f}s)")
-    held = [h for h in allrows if str(h.get("payment_address", "")).startswith(CONTRACT_PREFIX)]
-    addrs = sorted({h["payment_address"] for h in held})
-    print(f"{len(allrows)} cash grab holdings read; {len(held)} listed on WayUp at {len(addrs)} seller addresses")
-    rows = []
-    for i in range(0, len(addrs), 25):
-        uoff = 0
-        while True:
-            page = kpost("address_utxos", {"_addresses": addrs[i:i + 25], "_extended": True}, f"?offset={uoff}&limit=500")
-            rows += [u for u in page if any(a["policy_id"] == POLICY for a in u.get("asset_list") or [])]
-            uoff += len(page)
-            if len(page) < 500:
-                break
-        print(f"  sellers {min(i + 25, len(addrs))}/{len(addrs)}: {len(rows)} listings ({time.time() - START:.0f}s)")
+    rows = [u for u in rows if str(u.get("address", "")).startswith(CONTRACT_PREFIX)]
+    print(f"{len(rows)} WayUp listings holding {sum(1 for u in rows for a in u['asset_list'] if a['policy_id'] == POLICY)} cash grabs ({time.time() - START:.0f}s)")
     hashes = sorted({u["datum_hash"] for u in rows if u.get("datum_hash") and not u.get("inline_datum")})
     datums = {}
     for i in range(0, len(hashes), 20):
