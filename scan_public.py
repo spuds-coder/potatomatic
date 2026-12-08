@@ -20,6 +20,9 @@ FIELDS = ["version", "background", "fur", "eyes", "ear_decoration", "hat", "neck
 OUT = os.path.join(HERE, "market.json")
 CACHE = os.path.join(HERE, "traits_cache.json")
 S = requests.Session()
+START = time.time()
+sys.stdout.reconfigure(line_buffering=True)   # show progress lines live in the GitHub log
+TRAIT_BUDGET = 18 * 60   # stop looking up new traits after ~18 min so the run always finishes and saves its progress
 
 
 def kpost(path, body, q=""):
@@ -98,6 +101,7 @@ def scan():
         if not page:
             break
         allrows += page; off += len(page)
+        print(f"  holdings read: {len(allrows)} ({time.time() - START:.0f}s)")
     held = [h for h in allrows if str(h.get("payment_address", "")).startswith(CONTRACT_PREFIX)]
     addrs = sorted({h["payment_address"] for h in held})
     print(f"{len(allrows)} cash grab holdings read; {len(held)} listed on WayUp at {len(addrs)} seller addresses")
@@ -110,6 +114,7 @@ def scan():
             uoff += len(page)
             if len(page) < 500:
                 break
+        print(f"  sellers {min(i + 25, len(addrs))}/{len(addrs)}: {len(rows)} listings ({time.time() - START:.0f}s)")
     hashes = sorted({u["datum_hash"] for u in rows if u.get("datum_hash") and not u.get("inline_datum")})
     datums = {}
     for i in range(0, len(hashes), 20):
@@ -121,9 +126,16 @@ def scan():
         traits = {}
     names = sorted({a["asset_name"] for u in rows for a in u["asset_list"] if a["policy_id"] == POLICY})
     todo = [n for n in names if n not in traits]
+    print(f"{len(names)} listed cash grabs, {len(todo)} need traits looked up")
     for i in range(0, len(todo), 10):                         # Koios refuses big asset_info requests (413)
+        if time.time() - START > TRAIT_BUDGET:
+            print(f"time budget reached: {len(todo) - i} traits left for the next run (shown as 'check' until then)")
+            break
         for a in kpost("asset_info", {"_asset_list": [[POLICY, n] for n in todo[i:i + 10]]}):
             traits[a["asset_name"]] = flat_traits(a.get("minting_tx_metadata") or {}, a["asset_name"])
+        if i % 200 == 0:
+            print(f"  traits {i}/{len(todo)} ({time.time() - START:.0f}s)")
+            json.dump(traits, open(CACHE, "w"), separators=(",", ":"), sort_keys=True)
     json.dump(traits, open(CACHE, "w"), separators=(",", ":"), sort_keys=True)   # traits never change: keep them
     out = []
     for u in rows:
