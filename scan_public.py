@@ -86,8 +86,53 @@ def slim(address, datum, asset_hexes, traits):
             "assets": [{"hex": h, "md": {bytes.fromhex(h).decode("utf-8", "replace"): traits.get(h, {})}} for h in asset_hexes]}
 
 
+def update_rewards():
+    """Dec 8: rug-pool HOSKY rates (hosky.io, the same numbers its Rug Pools page shows) + HOSKY/ADA prices
+    (CoinGecko). hosky.io is asked at most every 6 hours - rates change once per epoch (5 days)."""
+    try:
+        old = json.load(open(OUT)).get("rewards") or {}         # kept inside market.json (no extra file to commit)
+    except Exception:  # noqa: BLE001
+        old = {}
+    now = time.time()
+    out = dict(old)
+    if now - old.get("pools_fetched", 0) > 6 * 3600:
+        try:
+            r = S.get("https://hosky.io/api/rugpools?type=rewards", timeout=30,
+                      headers={"User-Agent": "potatomatic (github.com/spuds-coder/potatomatic)"})
+            r.raise_for_status()
+            rows = r.json()
+            out["epoch"] = max(x["epoch"] for x in rows)
+            out["pools"] = {x["pool_name"]: {"hosky_per_ada": x["hoskyada"], "hosky_per_nft_unit": x["hoskynft"]}
+                            for x in rows if x["epoch"] == out["epoch"]}
+            out["pools_fetched"] = now
+        except Exception as e:  # noqa: BLE001
+            print("rug pool rates not updated:", str(e)[:120])
+    if now - old.get("price_fetched", 0) > 3600:
+        try:
+            j = S.get("https://api.coingecko.com/api/v3/simple/price",
+                      params={"ids": "hosky,cardano", "vs_currencies": "usd"}, timeout=30).json()
+            out["hosky_usd"], out["ada_usd"] = j["hosky"]["usd"], j["cardano"]["usd"]
+            out["price_fetched"] = now
+        except Exception as e:  # noqa: BLE001
+            print("prices not updated:", str(e)[:120])
+    if out != old:
+        out["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        print(f"rewards: epoch {out.get('epoch')}, {len(out.get('pools', {}))} pools")
+    REW.clear(); REW.update(out)
+
+
+REW = {}
+
+
 def write(listings):
     j = {"scanned": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "listings": listings}
+    if not REW:
+        try:
+            REW.update(json.load(open(OUT)).get("rewards") or {})
+        except Exception:  # noqa: BLE001
+            pass
+    if REW:
+        j["rewards"] = REW
     json.dump(j, open(OUT, "w"), separators=(",", ":"))
     print(f"{len(listings)} listings, {sum(len(l['assets']) for l in listings)} cash grabs -> market.json")
 
@@ -149,4 +194,5 @@ if __name__ == "__main__":
                 out.append(s)
         write(out)
     else:
+        update_rewards()
         scan()

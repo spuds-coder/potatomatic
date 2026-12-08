@@ -60,6 +60,23 @@ button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,s
 </header>
 
 <style>
+.apr{overflow-x:auto}.apr table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+.apr th,.apr td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.apr th:first-child,.apr td:first-child{text-align:left}.apr th{font-size:13px;color:var(--mute);font-weight:600;vertical-align:bottom;white-space:normal}
+.apr td.best{color:var(--tag);font-weight:700}
+</style>
+<section class="card apr" aria-label="Rug pool APR">
+  <h2>Rug pool APR and floors</h2>
+  <p class="mute" id="aprmeta" style="margin-top:0">Loading...</p>
+  <div id="aprtab"></div>
+  <p class="mute" style="margin-bottom:0">How it's worked out: each pool's $HOSKY per Cash Grab per epoch (from hosky.io's Rug Pools page) x the $HOSKY price in ADA x 73 epochs a year, divided by what the Cash Grab costs on WayUp right now.
+  <b>Plain</b> uses the cheapest listed single. <b>Matching</b> uses the cheapest listed single with that pool's traits (2x). <b>Floor</b> = cheapest single with the pool's traits; <b>best bundle</b> = lowest bundle price divided by the matching CGs inside; <b>listed</b> = matching CGs on WayUp right now.
+  A <b>S#!tty NFT</b> in the wallet adds 50% to every Cash Grab (its own cost is not counted). <b>Match + S#!tty</b> = 3x. <b>All 3</b> adds the full loyalty bonus (2x after 5 epochs with the same pool) = 6x.
+  <b>ADA stake</b> = extra $HOSKY on each ADA you delegate, on top of normal ADA staking rewards (WRFGS pays no ADA rewards).
+  Rates change every epoch and $HOSKY's price moves - not financial advice.</p>
+</section>
+
+<style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 10px 30px #0002}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{min-height:38px;padding:4px 12px;border-radius:999px;font-size:15px}
 .chip.on{background:var(--tag);color:#fff;border-color:var(--tag)}.chip.no{background:var(--warn);color:#fff;border-color:var(--warn)}
@@ -78,6 +95,8 @@ progress{width:100%;height:10px}
   <div class="row" style="margin-top:14px"><button class="go" id="mscan">Scan WayUp</button><span class="mute" id="mstat"></span></div>
   <progress id="mprog" value="0" max="1" hidden></progress>
 </section>
+
+
 
 <style>
 #msum{font-weight:700;color:light-dark(#10324a,#f6eede);text-shadow:0 1px 0 light-dark(#fff8,#0006)}
@@ -409,6 +428,37 @@ function render() {
       <div class="m">Seller ${esc(l.seller)} · open on WayUp: ${list.slice(0, 15).map((it) => `<a href="https://www.wayup.io/collection/${CG.POLICY}/asset/${esc(it.hex)}" target="_blank" rel="noopener">#${it.serial}</a>`).join(" ")}</div></div>`;
   }).join("") || `<div class="lst"><div>Nothing matches - try a higher single price, a lower bundle minimum, or fewer pools.</div></div>`;
 }
+async function loadApr() {
+  try {
+    const j = await (await fetch("market.json?" + Date.now())).json();
+    const rw = j.rewards;
+    if (!rw || !rw.pools) { $("aprmeta").textContent = "Rug pool rates aren't available yet."; return; }
+    const mk = load(j), singles = mk.filter((l) => l.items.length === 1);
+    const floor = Math.min(...singles.map((l) => l.price));
+    const hoskyAda = rw.hosky_usd / rw.ada_usd, perYear = 73, SH = 1.5;   // S#!tty NFT: +50%
+    const pct = (hosky, cost) => cost ? (hosky * hoskyAda * perYear / cost * 100) : null;
+    const f = (v) => v == null ? "-" : (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + "%";
+    const rows = Object.entries(rw.pools).map(([name, r]) => {
+      const nft = r.hosky_per_nft_unit * 100;                       // what hosky.io shows as /NFT
+      const ms = singles.filter((l) => l.items[0].pools.includes(name));
+      const mfloor = ms.length ? Math.min(...ms.map((l) => l.price)) : null;
+      const bund = mk.filter((l) => l.items.length > 1).map((l) => ({ n: l.items.filter((it) => it.pools.includes(name)).length, price: l.price }))
+        .filter((x) => x.n).map((x) => x.price / x.n);
+      const bfloor = bund.length ? Math.min(...bund) : null;
+      const listed = mk.reduce((t, l) => t + l.items.filter((it) => it.pools.includes(name)).length, 0);
+      return { name, ada: r.hosky_per_ada * hoskyAda * perYear * 100, nft, mfloor, bfloor, listed,
+               plain: nft ? pct(nft, floor) : null, match: nft && mfloor ? pct(nft * 2, mfloor) : null,
+               shitty: nft ? pct(nft * SH, floor) : null, ms4: nft && mfloor ? pct(nft * 2 * SH, mfloor) : null,
+               all3: nft && mfloor ? pct(nft * 2 * SH * 2, mfloor) : null };
+    }).sort((a, b) => (b.all3 ?? -1) - (a.all3 ?? -1));
+    const top = Math.max(...rows.map((r) => r.all3 ?? -1));
+    $("aprtab").innerHTML = `<table><thead><tr><th>Pool</th><th>ADA stake</th><th>$HOSKY per CG / epoch</th><th>Plain</th><th>Matching</th><th>S#!tty</th><th>Match + S#!tty</th><th>All 3</th><th>Floor (single)</th><th>Best bundle, per match</th><th>Listed</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${f(r.ada)}</td><td>${r.nft ? Math.round(r.nft).toLocaleString() : "ADA only"}</td><td>${f(r.plain)}</td><td>${f(r.match)}</td><td>${f(r.shitty)}</td><td>${f(r.ms4)}</td><td class="${r.all3 === top ? "best" : ""}">${f(r.all3)}</td><td>${r.mfloor ? r.mfloor.toFixed(1) + " ADA" : (r.nft ? "none" : "-")}</td><td>${r.bfloor ? r.bfloor.toFixed(1) + " ADA" : (r.nft ? "none" : "-")}</td><td>${r.nft ? r.listed : "-"}</td></tr>`).join("") + "</tbody></table>";
+    $("aprmeta").textContent = `Epoch ${rw.epoch} · $HOSKY ${(hoskyAda * 1e6).toFixed(4)} ADA per million · cheapest single on WayUp ${floor.toFixed(1)} ADA · rates checked ${rw.updated || ""}, listings ${j.scanned}`;
+  } catch (e) { $("aprmeta").textContent = "Couldn't load the rug pool rates: " + (e.message || e); }
+}
+loadApr();
+
 renderMFilt();
 }
 </script>
