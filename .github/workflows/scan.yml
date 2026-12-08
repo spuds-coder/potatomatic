@@ -1,0 +1,25 @@
+name: Scan WayUp
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: scan
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python scan_public.py
+      - name: Commit new listings
+        run: |
+          git config user.name "potatomatic-bot"
+          git config user.email "potatomatic-bot@users.noreply.github.com"
+          git add market.json traits_cache.json
+          git diff --cached --quiet || (git commit -m "Update WayUp listings" && git push)
