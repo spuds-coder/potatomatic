@@ -90,13 +90,14 @@ button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,s
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 10px 30px #0002}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{min-height:38px;padding:4px 12px;border-radius:999px;font-size:15px}
+.chip{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}.chip .fl{display:block;font-size:11px;font-weight:600;opacity:.75;margin-top:2px}
 .chip.on{background:var(--tag);color:#fff;border-color:var(--tag)}.chip.no{background:var(--warn);color:#fff;border-color:var(--warn)}
 .step{margin:16px 0 8px;font-weight:700}.step:first-child{margin-top:0}
 .go{background:var(--ink);color:var(--card);border-color:var(--ink);font-size:17px;padding:10px 18px}
 progress{width:100%;height:10px}
 </style>
 <section class="card" id="find" aria-label="Search">
-  <p class="step">1. Your pool <span class="mute">(tap once = must match, twice = must not match)</span></p>
+  <p class="step">1. Your pool <span class="mute">(tap once = must match, twice = must not match; floor = cheapest single listed with that pool's traits)</span></p>
   <div class="chips" id="mfilt"></div>
   <div class="row" style="margin-top:8px"><label><input type="radio" name="mm" value="any" checked> any of them</label><label><input type="radio" name="mm" value="all"> all of them on the same NFT</label></div>
   <p class="step">2. Singles up to <input id="mmax" type="number" min="0" step="0.5" style="width:100px" placeholder="any"> ADA</p>
@@ -399,8 +400,9 @@ let market = null, mfilt = {};
 try { const s = JSON.parse(localStorage.getItem("potatomatic.scan") || "null"); if (s) { mfilt = s.f || {}; $("mmax").value = s.max || ""; $("mkind").value = s.kind || ""; $("mmin").value = s.min || 1; } } catch (e) {}
 const remember = () => { try { localStorage.setItem("potatomatic.scan", JSON.stringify({ f: mfilt, max: $("mmax").value, kind: $("mkind").value, min: $("mmin").value })); } catch (e) {} };
 
-function renderMFilt() { $("mfilt").innerHTML = POOLS.map((p) => `<button class="chip${mfilt[p] === 1 ? " on" : mfilt[p] === -1 ? " no" : ""}" data-m="${p}">${mfilt[p] === -1 ? "not " : ""}${p}</button>`).join(""); }
-$("mfilt").onclick = (e) => { const p = e.target.dataset.m; if (!p) return; mfilt[p] = mfilt[p] === 1 ? -1 : mfilt[p] === -1 ? 0 : 1; renderMFilt(); remember(); render(); };
+let FLOORS = {};                             // pool -> cheapest single listed with its traits (ADA)
+function renderMFilt() { $("mfilt").innerHTML = POOLS.map((p) => `<button class="chip${mfilt[p] === 1 ? " on" : mfilt[p] === -1 ? " no" : ""}" data-m="${p}">${mfilt[p] === -1 ? "not " : ""}${p}${FLOORS[p] ? `<span class="fl">floor ${FLOORS[p].toFixed(1)} ₳</span>` : ""}</button>`).join(""); }
+$("mfilt").onclick = (e) => { const b = e.target.closest("[data-m]"); const p = b && b.dataset.m; if (!p) return; mfilt[p] = mfilt[p] === 1 ? -1 : mfilt[p] === -1 ? 0 : 1; renderMFilt(); remember(); render(); };
 for (const id of ["mmax", "mkind", "mmin"]) { $(id).oninput = $(id).onchange = () => { remember(); render(); }; }
 document.querySelectorAll("input[name=mm]").forEach((r) => (r.onchange = render));
 
@@ -442,9 +444,12 @@ function render() {
 async function loadApr() {
   try {
     const j = await (await fetch("market.json?" + Date.now())).json();
+    const mk = load(j), singles = mk.filter((l) => l.items.length === 1);
+    FLOORS = {};
+    for (const l of singles) for (const p of l.items[0].pools) if (!FLOORS[p] || l.price < FLOORS[p]) FLOORS[p] = l.price;
+    renderMFilt();
     const rw = j.rewards;
     if (!rw || !rw.pools) { $("aprmeta").textContent = "Rug pool rates aren't available yet."; return; }
-    const mk = load(j), singles = mk.filter((l) => l.items.length === 1);
     const floor = Math.min(...singles.map((l) => l.price));
     const hoskyAda = rw.hosky_usd / rw.ada_usd, perYear = 73, SH = 1.5;   // S#!tty NFT: +50%
     const pct = (hosky, cost) => cost ? (hosky * hoskyAda * perYear / cost * 100) : null;
