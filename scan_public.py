@@ -89,15 +89,18 @@ def write(listings):
 
 
 def scan():
-    held, off = [], 0
+    # Dec 7: the server-side address filter stopped at exactly 500 rows, so read every holder of the collection
+    # (stable order, page by page) and keep the WayUp contract addresses here.
+    allrows, off = [], 0
     while True:
         page = kpost("policy_asset_addresses", {"_asset_policy": POLICY},
-                     f"?payment_address=like.{CONTRACT_PREFIX}*&offset={off}&limit=500")
+                     f"?select=asset_name,payment_address&order=asset_name.asc,payment_address.asc&offset={off}&limit=1000")
         if not page:
             break
-        held += page; off += len(page)
+        allrows += page; off += len(page)
+    held = [h for h in allrows if str(h.get("payment_address", "")).startswith(CONTRACT_PREFIX)]
     addrs = sorted({h["payment_address"] for h in held})
-    print(f"{len(held)} listed cash grabs at {len(addrs)} seller addresses")
+    print(f"{len(allrows)} cash grab holdings read; {len(held)} listed on WayUp at {len(addrs)} seller addresses")
     rows = []
     for i in range(0, len(addrs), 25):
         uoff = 0
