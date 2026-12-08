@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Potatomatic</title>
+<meta name="description" content="Potatomatic scans WayUp for HOSKY C(ash grab) NFTs that match your delegated rug pool, singles and bundles, best price per match first. Unofficial community tool.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cheerful, plain, quick to use
+   IDEA: a sky full of floating potatoes; the search card is a sign hanging in it
+   PICTURE: SVG potatoes and clouds drifting behind a solid search card
+   COLOUR and TYPE: sky blue to dusk peach, potato tan, leaf green accent; Archivo wide heads
+   LAYOUT: one centred column, results as cards */
+:root{color-scheme:light dark;--sky1:light-dark(#7cc4f0,#0f1733);--sky2:light-dark(#ffe1b8,#3a2448);--card:light-dark(#fffaf0,#1d1a24);--ink:light-dark(#1b1712,#f2eadb);--mute:light-dark(#6d6253,#b3a8c0);--line:light-dark(#e3d4b9,#3a3446);--tag:#2e8b57;--warn:#c8371e;--spud:#c9935a;--spudd:#9c6a3a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip;background:linear-gradient(180deg,var(--sky1),var(--sky2)) fixed;min-height:100vh}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;margin:0 0 .35em;text-wrap:balance}h1{font-size:clamp(36px,7vw,56px)}h2{font-size:20px}
+button,select,input{font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;padding:8px 12px}
+button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
+.mute{color:var(--mute);font-size:14px}a{color:var(--tag)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}.sky svg{position:absolute;inset:0;width:100%;height:100%}
+.float{animation:bob 7s ease-in-out infinite alternate}.f2{animation-duration:9s}.f3{animation-duration:11s}
+@keyframes bob{from{transform:translateY(-8px) rotate(-3deg)}to{transform:translateY(10px) rotate(4deg)}}
+.drift{animation:drift 60s linear infinite}@keyframes drift{from{transform:translateX(-10%)}to{transform:translateX(110%)}}
+.wrap{max-width:860px;margin:auto;padding:clamp(20px,5vw,56px) 16px 40px}
+.hero{text-align:center;color:light-dark(#10324a,#f6eede);text-shadow:0 1px 0 light-dark(#ffffff88,#0006);margin-bottom:18px}
+.hero p{max-width:620px;margin:6px auto 0;font-size:17px}
+</style>
+<div class="sky" aria-hidden="true">
+<svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="sp" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#e8b77f"/><stop offset=".6" stop-color="#c9935a"/><stop offset="1" stop-color="#8f5d31"/></radialGradient>
+    <g id="pot"><path d="M-46,-8 C-50,-34 -14,-44 12,-38 C40,-32 56,-14 50,10 C44,34 12,42 -12,38 C-38,34 -42,14 -46,-8Z" fill="url(#sp)"/>
+      <circle cx="-18" cy="-14" r="3" fill="#7a4d26" opacity=".7"/><circle cx="14" cy="4" r="2.5" fill="#7a4d26" opacity=".6"/><circle cx="-6" cy="18" r="2.2" fill="#7a4d26" opacity=".6"/><circle cx="28" cy="-20" r="2" fill="#7a4d26" opacity=".5"/>
+      <path d="M-30,-24 C-20,-34 0,-36 14,-32" stroke="#fff" stroke-opacity=".35" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+    <g id="cl"><ellipse cx="0" cy="0" rx="70" ry="24" fill="#fff" opacity=".85"/><ellipse cx="-34" cy="-12" rx="34" ry="24" fill="#fff" opacity=".85"/><ellipse cx="22" cy="-18" rx="40" ry="28" fill="#fff" opacity=".85"/></g>
+  </defs>
+  <g class="drift"><use href="#cl" x="150" y="140"/><use href="#cl" x="700" y="90" transform="scale(.8)"/><use href="#cl" x="1000" y="420" transform="scale(.9)"/><use href="#cl" x="300" y="620"/></g>
+  <g class="float"><use href="#pot" x="120" y="300"/></g>
+  <g class="float f2"><use href="#pot" x="1060" y="180" transform="scale(1.3)"/></g>
+  <g class="float f3"><use href="#pot" x="980" y="640"/></g>
+  <g class="float f2"><use href="#pot" x="240" y="700" transform="scale(.8)"/></g>
+  <g class="float"><use href="#pot" x="620" y="60" transform="scale(.7)"/></g>
+  <g class="float f3"><use href="#pot" x="60" y="80" transform="scale(.6)"/></g>
+  <g class="float f2"><use href="#pot" x="1120" y="500" transform="scale(.6)"/></g>
+</svg>
+</div>
+
+<div class="wrap">
+<header class="hero">
+  <h1>Potatomatic</h1>
+  <p>Scan WayUp for HOSKY C(ash grab) NFTs that match your delegated rug pool. Pick your pool, set a price, and see the best deals first, singles and bundles.</p>
+  <p class="mute" style="color:inherit;opacity:.8">Unofficial community tool, not made by HOSKY or WayUp. Read-only: no wallet needed. Pool matches come from each NFT's on-chain traits, using rules learned from hosky.io.</p>
+</header>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 10px 30px #0002}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{min-height:38px;padding:4px 12px;border-radius:999px;font-size:15px}
+.chip.on{background:var(--tag);color:#fff;border-color:var(--tag)}.chip.no{background:var(--warn);color:#fff;border-color:var(--warn)}
+.step{margin:16px 0 8px;font-weight:700}.step:first-child{margin-top:0}
+.go{background:var(--ink);color:var(--card);border-color:var(--ink);font-size:17px;padding:10px 18px}
+progress{width:100%;height:10px}
+</style>
+<section class="card" aria-label="Search">
+  <p class="step">1. Your pool <span class="mute">(tap once = must match, twice = must not match)</span></p>
+  <div class="chips" id="mfilt"></div>
+  <div class="row" style="margin-top:8px"><label><input type="radio" name="mm" value="any" checked> any of them</label><label><input type="radio" name="mm" value="all"> all of them on the same NFT</label></div>
+  <p class="step">2. Singles up to <input id="mmax" type="number" min="0" step="0.5" style="width:100px" placeholder="any"> ADA</p>
+  <p class="mute" style="margin:0">Bundles have no price limit. They're ranked by price per matching NFT (bundle price ÷ matching NFTs inside).</p>
+  <p class="step">3. Show <select id="mkind"><option value="">singles and bundles</option><option value="1">singles only</option><option value="b">bundles only</option></select>
+    &nbsp;bundles with at least <input id="mmin" type="number" min="1" value="1" style="width:70px"> matching</p>
+  <div class="row" style="margin-top:14px"><button class="go" id="mscan">Scan WayUp</button><span class="mute" id="mstat"></span></div>
+  <progress id="mprog" value="0" max="1" hidden></progress>
+</section>
+
+<style>
+#msum{font-weight:700;color:light-dark(#10324a,#f6eede);text-shadow:0 1px 0 light-dark(#fff8,#0006)}
+.lst{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;box-shadow:0 6px 18px #0002}
+.lst .pr{font-weight:800;font-stretch:112%;font-size:22px;text-align:right;white-space:nowrap}.lst .pr span{display:block;font-size:13px;font-weight:400;color:var(--mute);font-stretch:100%}
+.lst .m{grid-column:1/-1;color:var(--mute);font-size:13px}.lst .items{color:var(--mute);font-size:14px}
+@media(max-width:520px){.lst{grid-template-columns:1fr}.lst .pr{text-align:left}}
+</style>
+<p id="msum"></p>
+<div id="mres"></div>
+<p class="mute" style="text-align:center;color:inherit;opacity:.75">Prices are what WayUp shows, worked out from each listing's on-chain record. Tap a number to open it on WayUp and buy there. "(check)" = rare trait, confirm the pool on hosky.io.</p>
+</div>
+
+<script>const TRAITS={"pools":["A3C","BAIDU","BONE","EASY1","FARM","HOSKY","PRIDE","QCPOL","SALT","VEGAS","WEED"],"known":["background|After Party","background|April Fools","background|Baby Blue","background|Beach","background|Beige","background|Black Radioactive","background|Blue","background|Blue Gradient","background|Blue Grid","background|Blue Purple Gradient","background|Blue Stepped Gradient","background|Blue Yellow Gradient","background|Boo","background|Brickwall","background|Bright Blue Green Gradient","background|Bubbles","background|Busy","background|Carbon Fiber","background|Circles Animated","background|Clouds","background|Community Birthday Card","background|Concrete Wall","background|Confetti","background|Confetti Party","background|Consensus 2022 Common","background|Consensus 2022 Rare","background|Consensus 2022 Uncommon","background|Cosmos","background|Cyan","background|Dark Black","background|Deep Green","background|Deep Purple","background|Dimalix","background|Eighties","background|Epilogue","background|Escher","background|Extra Stank","background|FIAT","background|FIN","background|Field Gradient","background|Film Noir","background|Fireplace","background|Fireworks","background|Fireworks Lunar New Year","background|Fluorescent Gradient","background|Fuchsia","background|Full Moon","background|GM","background|GN","background|Ganja","background|Glowing Pyramids","background|Gold Frameception","background|Granite","background|Green","background|Green Gradient","background|Green Purple Gradient","background|Green Yellow Gradient","background|Grey","background|Halloween","background|Happy Trees - JES Art","background|Hexagon Green","background|Highly Classified","background|Hosky Blue Gradient","background|Hosky Code","background|Hosky Island","background|Iris","background|It's Behind You","background|Jes Art","background|Khaki","background|Landscape","background|Late Night","background|Light Blue Gradient","background|Lightning","background|Livestream","background|Lunar New Year Blue","background|Lunar New Year Red","background|Maffs","background|Mint","background|Mint Gradient","background|Moderator Birthday Card","background|Morning Gradient","background|Muddy Prints","background|Navy","background|Neon","background|Neon Gradient","background|Neon Pink Gradient","background|Notepad","background|Obsidian","background|Old Computer","background|Orange","background|Orange Pink Gradient","background|Orchid","background|Paint Splats","background|Pastel","background|Peace","background|Peach","background|Pernis","background|Pink Gradient","background|Poo","background|Pop Art","background|Press Start","background|Prison","background|Purple","background|Race Track","background|Radar","background|Radioactive Yellow","background|Red","background|Red Gradient","background|Rose","background|Sahara","background|Salvador Hosky","background|Slate","background|Snowfall","background|Space","background|Spamdle","background|Starry Night","background|Stickers","background|Sunrise","background|Sunset","background|Sunset Tones Gradient","background|Test Card","background|This is Fine","background|Twilight Stepped Gradient","background|Twilight Tones","background|Twisted Clouds","background|Ukraine","background|Underwater","background|Urban Wall Art","background|Vegas","background|Violet Stepped Gradient","background|Web","background|Wernis","background|Yellow","ear_decoration|Bandaged Ear Left","ear_decoration|Bandaged Ear Right","ear_decoration|Beauty Mark","ear_decoration|Biggie Hair","ear_decoration|Candle Left","ear_decoration|Candle Middle","ear_decoration|Candle Right","ear_decoration|Diamond Stud","ear_decoration|Dizzy","ear_decoration|Double Bandaged Ears","ear_decoration|Double Left Rings","ear_decoration|Double Right Rings","ear_decoration|Double Stud Left","ear_decoration|Double Stud Right","ear_decoration|Left Ring","ear_decoration|Red Earphones","ear_decoration|Right Ring","ear_decoration|Solar Panels","ear_decoration|Spider Legs","ear_decoration|Stud Left","ear_decoration|Stud Right","ear_decoration|White Earphones","eyes|Beatenup","eyes|Black Eye","eyes|Bloodyhell","eyes|Blue Eyes","eyes|Brown Eyes","eyes|Cact-eyes","eyes|Charles Eyes","eyes|Clown Eyes","eyes|Coqui Eyes","eyes|Coyote Eyes","eyes|Crazy Eyes","eyes|Cyan Glowing Eyes","eyes|Cyclops Eyes","eyes|Ded Eyes","eyes|Dizzy Eyes","eyes|Envy Eyes","eyes|Festive Holiday Dog Eyes","eyes|Flaming Hot Eyes","eyes|Food Eyes","eyes|Ghost Eyes","eyes|Glowing Eyes","eyes|Hoskasaur Eyes","eyes|Hoskrogu Eyes","eyes|Hosky Island Eyes","eyes|Hoskytwo Eyes","eyes|Hypno Dizzy Eyes","eyes|Hypno Eyes","eyes|Jake Eyes","eyes|Knackered","eyes|Knitted Eyes","eyes|LED Eyes","eyes|Left or Right Eyes","eyes|Lightning Eyes","eyes|Neon Sphinx Eyes","eyes|Original","eyes|Overload","eyes|Pink Eye","eyes|Popped Eye","eyes|Psychedelic Eyes","eyes|Robot Eyes","eyes|Rolls Eyes","eyes|Scarred Eyes","eyes|Seasick","eyes|Sphinx Eyes","eyes|Spicy Eyes","eyes|Stoned Eyes","eyes|Twitchy Eyes","eyes|Ukraine Eyes","eyes|Vasil Eyes","eyes|Vegas Eyes","eyes|Were Eyes","eyes|Whatsthat","eyes|White Eyes","eyes|White Glowing Eyes","frame|!%*@#?","frame|1rd Anonversary","frame|1rd Anonversary Fireworks","frame|1rd Birthday Pin","frame|1st Anniversary","frame|1st Anniversary Fireworks","frame|<3","frame|Aboslutely","frame|Another Holiday","frame|Astronaut","frame|Birthday Cake","frame|Birthday Pin","frame|Candy Cane","frame|Catastrophe","frame|Check Mate","frame|Cocktail","frame|Confetti","frame|Consensus 2022","frame|Copper","frame|Crypto Magazine","frame|Crypto Magazine Halloween Edition","frame|Cut the Cake","frame|Ded","frame|Dice","frame|FIRED!","frame|Fairy Lights","frame|Felt","frame|Fingerpaint","frame|Fish Bowl","frame|Flies","frame|Flies Animated","frame|Fog","frame|Food","frame|Fools Gold","frame|Frosty","frame|Glass Jarsky","frame|Gold","frame|Golden Shine","frame|Green Hazmat Suit","frame|Hosky 2000 Computer","frame|Hosky Blocks","frame|Ikea","frame|It's Raining!","frame|Jigsaw","frame|Joker","frame|LED","frame|Lunar New Year Gold","frame|Lunar New Year Wave","frame|Mega Pint","frame|NGMI","frame|Neon Blue","frame|Neon Green","frame|Neon Pink","frame|Newspaper","frame|Orange Hazmat Suit","frame|Out Of Ink","frame|Pernis","frame|Pernis Vs Wernis","frame|Playing Card","frame|Please write something like happy 1st birthday hosky in blue","frame|Poo","frame|Prison Bars","frame|Retro Coins","frame|Rug Me Daddy!","frame|Shoot Out","frame|Shredder","frame|Silver","frame|Spinning Bowtie","frame|Spotty","frame|Square Cake","frame|Sticker","frame|Suits","frame|Sunlight","frame|Test Card","frame|Think S#!tty","frame|Thinking","frame|Torn","frame|Traditional Painting","frame|Treat","frame|Trick","frame|Vegas Computer","frame|Vote","frame|Warning","frame|Wen","frame|Wernis","frame|Wood","frame|Zero","frame|Zeros Around the World","fur|Ape S#!t","fur|Ascosky","fur|Baby Blue","fur|Bear","fur|Blue Dog","fur|Cardano Whale","fur|Catfish","fur|Cerberosky","fur|Charles Mask","fur|Clay Face","fur|Clown","fur|Coqui","fur|Coyote","fur|Crazy Mary","fur|Cyclops","fur|Danksy","fur|Dark Spectre","fur|Decentralised","fur|Doberman","fur|Doodle","fur|Festive Holiday Dog","fur|Fingerprint","fur|Flaming Hot","fur|Food Face","fur|Fox","fur|Frankenhosk","fur|Gherkin","fur|Ghost","fur|Ghost Chain","fur|Ginger","fur|Gold","fur|Gold Skull","fur|Gold Tiger","fur|Golden","fur|Golden Labrador","fur|Grave Stone","fur|Green Alien","fur|Grey","fur|Grey Alien","fur|Holographic","fur|Hoskasaur","fur|Hoskpig","fur|Hoskrogu","fur|Hosky Droid","fur|Hosky Island","fur|Hosky Sticker","fur|Imagine Dragons","fur|Jaguar","fur|Jake","fur|Knitted","fur|LED","fur|Late Night","fur|Liberty","fur|Light Spectre","fur|Looking The Other Way","fur|Mistakes Were Made","fur|Mummy","fur|NSFW","fur|Neon Sphinx","fur|Original","fur|Original Droopy Ear","fur|Original OAP","fur|Original Retired","fur|Oscar","fur|Panda","fur|Pink","fur|Raccoon","fur|Radioactive Green","fur|Radioactive Orange","fur|Radioactive Pink","fur|Radioactive Purple","fur|Red Gradient","fur|Red Panda","fur|Red Tiger","fur|Robot","fur|Robot 2.0","fur|Robot 2.0 Rusty","fur|Scruff","fur|Se\u00f1or Josqu\u00ed","fur|Shaved","fur|Skull","fur|Sphinx","fur|Sprinkles","fur|Static","fur|Sunrise","fur|Swampsky","fur|Tiger Fur","fur|Turtle","fur|Vasil Mask","fur|Vegas Mask","fur|War Paint","fur|Werewolf","fur|White","fur|X-ray","fur|Yellow Dog","glasses|3D Glasses","glasses|3D Glasses Error","glasses|3D Gloss","glasses|3D Gloss Error","glasses|Asymmetrical Glasses","glasses|Black Lennons","glasses|Blue Eye Mask","glasses|Broken Pilot Glasses","glasses|Cyber Hosky 2.0","glasses|Dude","glasses|Eyepatch Left","glasses|Eyepatch Right","glasses|Eyes Patched","glasses|Fighter Pilot Glasses","glasses|Goggles","glasses|Gold Glasses","glasses|Green Laser","glasses|Heads-Up Display","glasses|Hero Mask","glasses|Laser Visor","glasses|Late Night Glasses","glasses|Lennon","glasses|Love","glasses|Love Error","glasses|Mirrored Glasses","glasses|Monocle","glasses|Neistat","glasses|Night Vision Goggles","glasses|Nose Glasses","glasses|Orange Eye Mask","glasses|Pilot Glasses Classic","glasses|Pilot Glasses Tinted","glasses|Purple Eye Mask","glasses|Rainbow Visor","glasses|Red Eye Mask","glasses|Red Laser","glasses|Retro Rainbow Eyes","glasses|Stitches","glasses|Sunset Glasses","glasses|Tears","glasses|Thug Life","glasses|Upside Down","glasses|Upside Down Right Way Up","glasses|Visor","glasses|Visor Beam","glasses|Visor Dead","glasses|Visor Heart","glasses|Visor Meh","glasses|Yellow Laser","hat|Afro","hat|Annie Hat","hat|Arrow","hat|Aye Cap'n","hat|Bandana","hat|Bandana Error","hat|Beret","hat|Bicycle Helmet Orange","hat|Bicycle Helmet Red","hat|Birthday Hat","hat|Black Lunar New Year Hat","hat|Black Mask","hat|Black and White Jester","hat|Blood Poo","hat|Bloody Arrow","hat|Blue Hat","hat|Blue Wooly Hat","hat|Buffon Hat","hat|Bycocket","hat|Bycocket Error","hat|Captain","hat|Captain Error","hat|Chef Hat","hat|Clown Hair","hat|Cork Hat","hat|Cowboy Hero","hat|Crown","hat|Dank Hat","hat|Desert Camo","hat|Dumpling","hat|Dune","hat|Elf Hat","hat|Elf Hat Error","hat|FUD Cap","hat|Fast Food","hat|Fast Food Manager","hat|Fez","hat|Fighter Pilot","hat|Flat Peak","hat|Flat Peak Error","hat|Football Helmet","hat|Forest Camo","hat|Gladiator Mask","hat|Gold Poo Hat","hat|Gold Ribbon Hat","hat|Green Hat","hat|HBI Hat","hat|Halo","hat|Head Wrap","hat|Headache","hat|Hero","hat|Hero 2","hat|Hero 2 Error","hat|Hero Error","hat|Holographic Hat","hat|Horns","hat|Hosk Cap","hat|Idiot Hat","hat|Karen","hat|King Tutankhamun","hat|Lawyer Wig","hat|Liberty","hat|Light Blue Hat","hat|Major Hosky","hat|Mardis Gras Hat","hat|Miner","hat|Miner Error","hat|Mohican","hat|Neon Sphinx Hat","hat|Orange Hoodie","hat|Paper Bag","hat|Party Hat","hat|Police","hat|Police Error","hat|Poo Cap","hat|Poo Hat","hat|Pork Pie Hat","hat|Prisoner 42069","hat|Pumpkin","hat|Pumpkin 2","hat|Purple Hat","hat|Racing Helmet","hat|Rainbow Hat","hat|Red Lunar New Year Hat","hat|Red Wooly Hat","hat|Reindeer","hat|Rob Boss","hat|Santa Hat","hat|Santa Hat Error","hat|Silver Crown","hat|Silver Crown Error","hat|Sombrero","hat|Space Invader","hat|Sphinx Hat","hat|Spin Top","hat|Spin Top Error","hat|Stay Palm","hat|Stay Palm Gold","hat|Straw Hat","hat|Super Hero","hat|Sweatband","hat|Sweatband 2","hat|TBLH Hat","hat|Tea Cup","hat|Tea Cup World's Best Coder","hat|The Fools Hat","hat|Theme Park","hat|Tiger Hat","hat|Top Hat Blue","hat|Top Hat Blue Error","hat|Top Hat Red","hat|Top Hat Red Error","hat|Trash Can Lid","hat|Trent Barnes","hat|Trucker","hat|Viking","hat|Viking Error","hat|We Need You","hat|YOLO Hat","hat|Yellow Feather Hat","mouth_decoration|Beard","mouth_decoration|Big Moustache","mouth_decoration|Bone","mouth_decoration|Bubblegum","mouth_decoration|Bubblegum Popped","mouth_decoration|Burgundy Moustache","mouth_decoration|Cigar","mouth_decoration|Cigarette","mouth_decoration|Crumpet","mouth_decoration|Eat Poo","mouth_decoration|Fighter Pilot Mask","mouth_decoration|Flaming Hot","mouth_decoration|Goatee","mouth_decoration|Handlebar Moustache","mouth_decoration|Pizza","mouth_decoration|Rainbow Vomit","mouth_decoration|Shizzle","mouth_decoration|Sick","mouth_decoration|Snorkel","mouth_decoration|Strawberry","mouth_decoration|Taco","mouth_decoration|Tongue Out","mouth_decoration|Tooth","mouth|Blingin'","mouth|Clown Mouth","mouth|Danksy Mouth","mouth|Dollar Mouth","mouth|Duckface","mouth|Flaming Hot Mouth","mouth|Gherkin Mouth","mouth|Good Boy","mouth|Happy","mouth|Hmmm","mouth|Knitted Mouth","mouth|LED Mouth","mouth|Meh","mouth|Ooooo","mouth|Original","mouth|Rob Boss Beard","mouth|Robot Mouth","mouth|Sad","mouth|Sad-Ish","mouth|Sausage","mouth|Snarl","mouth|Snowman","mouth|Snowman Error","mouth|Stitched Up","mouth|Uncertain","mouth|WTF","mouth|Yeh But No","mouth|Zipped","neck|1rd Chain","neck|1rd Place Medal","neck|2st Place Medal","neck|Black Bowtie","neck|Black and White Jester Neck","neck|Blue Bowtie","neck|Blue Collar","neck|Blue Collar Gold Spikes","neck|Blue Poncho","neck|Bow Tie","neck|Bubblebath","neck|Chain","neck|Cone","neck|Diamond Chain","neck|Doggy Bowl","neck|Faux Rug Survivor","neck|Gold Bowtie","neck|Green Poncho","neck|Hawaiian","neck|Hosk Chain","neck|Medicine Barrel","neck|Neck Bolts","neck|Neckerchief","neck|Poo Bowtie","neck|Red Collar","neck|Red Collar Gold Spikes","neck|Robot Bowtie","neck|Rug Pool Bowl","neck|SlumDogeEx-Millionaire","neck|The Fools Neck","neck|Trash Can","neck|Vicar","version|April Fools","version|Christmas","version|Consensus 2022","version|Lunar New Year","version|V1","version|V1.1","version|V2","version|V2.1","version|V3"],"triggers":{"A3C":["background|After Party","background|Beige","background|Blue","background|Blue Purple Gradient","background|Blue Yellow Gradient","background|Confetti","background|Deep Green","background|Fuchsia","background|Highly Classified","background|Khaki","background|Moderator Birthday Card","background|Neon Gradient","background|Orchid","background|Pastel","background|Pink Gradient","background|Spamdle","background|Twilight Stepped Gradient","ear_decoration|Biggie Hair","ear_decoration|Candle Middle","eyes|Charles Eyes","eyes|Glowing Eyes","eyes|Vasil Eyes","frame|!%*@#?","frame|1rd Anonversary Fireworks","frame|1st Anniversary Fireworks","frame|Fairy Lights","frame|Frosty","frame|Green Hazmat Suit","frame|Ikea","frame|Out Of Ink","frame|Square Cake","frame|Sticker","frame|Thinking","frame|Torn","frame|Warning","fur|Knitted","fur|Se\u00f1or Josqu\u00ed","fur|Sphinx","fur|Sunrise","fur|Tiger Fur","glasses|Eyes Patched","glasses|Pilot Glasses Tinted","glasses|Red Laser","hat|Annie Hat","hat|Bandana","hat|Dumpling","hat|Neon Sphinx Hat","hat|Racing Helmet","hat|Rainbow Hat","hat|Tiger Hat","mouth|Clown Mouth","mouth|LED Mouth","mouth|Rob Boss Beard","mouth|Sad-Ish","neck|Blue Bowtie","neck|Hosk Chain"],"BAIDU":["background|Brickwall","background|Concrete Wall","background|Dimalix","background|Eighties","background|Extra Stank","background|Fireplace","background|Moderator Birthday Card","background|Race Track","background|Test Card","ear_decoration|Beauty Mark","ear_decoration|Double Left Rings","ear_decoration|Double Stud Left","ear_decoration|Stud Left","eyes|Charles Eyes","eyes|Cyclops Eyes","eyes|LED Eyes","frame|Birthday Cake","frame|Cut the Cake","frame|Dice","frame|Fog","frame|Hosky 2000 Computer","frame|Newspaper","fur|Charles Mask","fur|Cyclops","fur|Food Face","fur|Liberty","fur|Neon Sphinx","fur|Scruff","fur|Sphinx","fur|Swampsky","fur|White","glasses|Asymmetrical Glasses","glasses|Green Laser","glasses|Pilot Glasses Tinted","glasses|Red Eye Mask","glasses|Stitches","glasses|Upside Down Right Way Up","glasses|Visor Dead","hat|Afro","hat|Bandana Error","hat|Birthday Hat","hat|Black Lunar New Year Hat","hat|Black Mask","hat|Blue Wooly Hat","hat|Buffon Hat","hat|Clown Hair","hat|Cowboy Hero","hat|Hero 2","hat|Liberty","hat|Mardis Gras Hat","hat|Orange Hoodie","hat|Sphinx Hat","hat|Stay Palm","hat|Top Hat Blue","hat|Top Hat Blue Error","hat|Trash Can Lid","hat|Trent Barnes","hat|We Need You","mouth_decoration|Burgundy Moustache","mouth_decoration|Crumpet","mouth|Snowman","mouth|Yeh But No","neck|Blue Poncho","neck|Chain"],"BONE":["background|April Fools","background|Boo","background|Bright Blue Green Gradient","background|Carbon Fiber","background|Escher","background|FIN","background|Green","background|Lunar New Year Red","background|Orange","background|Red Gradient","background|Salvador Hosky","background|Starry Night","background|Sunset","ear_decoration|Double Stud Right","eyes|Bloodyhell","eyes|Food Eyes","eyes|Jake Eyes","eyes|Left or Right Eyes","eyes|Scarred Eyes","eyes|Vasil Eyes","frame|Check Mate","frame|Joker","frame|Lunar New Year Wave","frame|Retro Coins","frame|Spinning Bowtie","frame|Suits","frame|Treat","frame|Wood","fur|Food Face","fur|Green Alien","fur|Mummy","fur|Original OAP","fur|Oscar","fur|Red Gradient","fur|Sphinx","fur|Swampsky","fur|Vasil Mask","glasses|Orange Eye Mask","glasses|Visor","glasses|Visor Beam","hat|Black and White Jester","hat|Buffon Hat","hat|Dune","hat|Football Helmet","hat|Hosk Cap","hat|Light Blue Hat","hat|Mardis Gras Hat","hat|Neon Sphinx Hat","hat|Rob Boss","hat|Santa Hat Error","hat|Silver Crown Error","hat|Spin Top Error","hat|The Fools Hat","hat|Top Hat Blue Error","hat|Top Hat Red Error","mouth_decoration|Beard","mouth|Danksy Mouth","mouth|Hmmm","mouth|Knitted Mouth","mouth|Robot Mouth","neck|1rd Place Medal","neck|Black and White Jester Neck","neck|Faux Rug Survivor","neck|Robot Bowtie","neck|Rug Pool Bowl","neck|The Fools Neck","version|April Fools"],"EASY1":["background|Confetti","background|Epilogue","background|Film Noir","background|Hosky Code","background|Jes Art","background|Livestream","background|Pernis","background|Radioactive Yellow","background|Space","background|Urban Wall Art","background|Yellow","ear_decoration|Spider Legs","eyes|Coqui Eyes","eyes|Festive Holiday Dog Eyes","eyes|Hosky Island Eyes","eyes|Hoskytwo Eyes","eyes|Knackered","eyes|Lightning Eyes","eyes|Overload","eyes|Seasick","eyes|Sphinx Eyes","frame|<3","frame|Candy Cane","frame|Felt","frame|Fools Gold","frame|Jigsaw","frame|NGMI","frame|Orange Hazmat Suit","frame|Pernis","frame|Think S#!tty","frame|Trick","fur|Bear","fur|Cardano Whale","fur|Decentralised","fur|Gold Tiger","fur|Holographic","fur|Hoskpig","fur|Hosky Sticker","fur|Late Night","fur|Radioactive Pink","glasses|Love Error","glasses|Nose Glasses","glasses|Pilot Glasses Classic","glasses|Yellow Laser","hat|Bicycle Helmet Red","hat|Black and White Jester","hat|Bycocket","hat|Fast Food","hat|Pumpkin 2","hat|Red Wooly Hat","hat|Stay Palm Gold","hat|YOLO Hat","mouth_decoration|Sick","mouth|Snowman","neck|2st Place Medal","neck|Faux Rug Survivor"],"FARM":["background|Blue Grid","background|Blue Yellow Gradient","background|Confetti Party","background|Consensus 2022 Common","background|Consensus 2022 Rare","background|Consensus 2022 Uncommon","background|Red","background|Sunrise","background|Sunset Tones Gradient","background|Vegas","background|Wernis","ear_decoration|White Earphones","eyes|Brown Eyes","eyes|Coyote Eyes","eyes|Hoskrogu Eyes","eyes|LED Eyes","eyes|Popped Eye","eyes|Ukraine Eyes","eyes|White Eyes","frame|1st Anniversary","frame|Another Holiday","frame|Consensus 2022","frame|Neon Pink","frame|Wen","frame|Wernis","frame|Zero","fur|Ascosky","fur|Clay Face","fur|Clown","fur|Golden","fur|Grey Alien","fur|Hosky Droid","fur|Light Spectre","fur|Radioactive Orange","fur|Red Tiger","fur|Shaved","fur|Sunrise","glasses|3D Gloss","glasses|Monocle","glasses|Neistat","hat|Aye Cap'n","hat|Blood Poo","hat|Desert Camo","hat|Fez","hat|Headache","hat|Mohican","hat|Poo Hat","hat|Top Hat Red","hat|Viking Error","mouth_decoration|Rainbow Vomit","mouth_decoration|Sick","mouth|Blingin'","mouth|Gherkin Mouth","mouth|Sad","mouth|Uncertain","mouth|WTF","neck|Blue Bowtie","neck|Bow Tie","neck|Hawaiian","neck|Poo Bowtie","version|Consensus 2022"],"HOSKY":["background|After Party","background|Baby Blue","background|Bubbles","background|Busy","background|Clouds","background|Dimalix","background|Eighties","background|FIAT","background|Field Gradient","background|Ganja","background|Glowing Pyramids","background|Gold Frameception","background|Happy Trees - JES Art","background|Hosky Blue Gradient","background|Iris","background|Mint","background|Orange Pink Gradient","background|Peace","background|Press Start","background|Radar","background|Slate","background|Snowfall","background|Twilight Tones","background|Underwater","background|Violet Stepped Gradient","ear_decoration|Bandaged Ear Left","ear_decoration|Dizzy","ear_decoration|Double Bandaged Ears","ear_decoration|Spider Legs","ear_decoration|Stud Right","eyes|Black Eye","eyes|Cyan Glowing Eyes","eyes|Cyclops Eyes","eyes|Ded Eyes","eyes|Knitted Eyes","eyes|LED Eyes","eyes|Lightning Eyes","eyes|Popped Eye","eyes|Were Eyes","frame|!%*@#?","frame|Astronaut","frame|Cocktail","frame|Copper","frame|Crypto Magazine","frame|Crypto Magazine Halloween Edition","frame|Fish Bowl","frame|Flies","frame|Hosky Blocks","frame|Joker","frame|Neon Green","frame|Neon Pink","frame|Out Of Ink","frame|Suits","frame|Think S#!tty","frame|Torn","fur|Baby Blue","fur|Cyclops","fur|Danksy","fur|Doodle","fur|Fingerprint","fur|Food Face","fur|Gherkin","fur|Ghost","fur|Grave Stone","fur|Imagine Dragons","fur|Jaguar","fur|Neon Sphinx","fur|Original OAP","fur|Panda","fur|Radioactive Purple","fur|Red Tiger","fur|Robot","fur|Robot 2.0","fur|Sphinx","fur|Sprinkles","fur|Static","fur|Turtle","glasses|3D Glasses","glasses|Gold Glasses","glasses|Green Laser","glasses|Laser Visor","glasses|Late Night Glasses","glasses|Love","glasses|Love Error","glasses|Visor Heart","glasses|Yellow Laser","hat|Bandana Error","hat|Beret","hat|Black Mask","hat|Buffon Hat","hat|Captain","hat|Chef Hat","hat|Cork Hat","hat|Dank Hat","hat|Fighter Pilot","hat|Green Hat","hat|Head Wrap","hat|Hero 2 Error","hat|Holographic Hat","hat|Horns","hat|Idiot Hat","hat|Miner Error","hat|Neon Sphinx Hat","hat|Paper Bag","hat|Party Hat","hat|Police","hat|Police Error","hat|Pumpkin","hat|Sweatband","hat|Sweatband 2","hat|The Fools Hat","hat|Tiger Hat","hat|Top Hat Blue Error","hat|Top Hat Red Error","hat|Trent Barnes","hat|Viking","hat|Yellow Feather Hat","mouth_decoration|Big Moustache","mouth_decoration|Bubblegum Popped","mouth_decoration|Goatee","mouth_decoration|Pizza","mouth_decoration|Sick","mouth_decoration|Taco","mouth_decoration|Tongue Out","mouth|Good Boy","mouth|Happy","mouth|Ooooo","neck|1rd Chain","neck|Blue Bowtie","neck|Blue Collar","neck|Green Poncho","neck|The Fools Neck","neck|Trash Can","neck|Vicar"],"PRIDE":["background|Consensus 2022 Common","background|Fireworks Lunar New Year","background|Fluorescent Gradient","background|Full Moon","background|GM","background|Green Purple Gradient","background|Green Yellow Gradient","background|Halloween","background|Lightning","background|Mint Gradient","background|Muddy Prints","background|Purple","background|Rose","background|Test Card","background|Twisted Clouds","background|Ukraine","ear_decoration|Right Ring","eyes|Beatenup","eyes|LED Eyes","eyes|Robot Eyes","frame|Aboslutely","frame|Birthday Pin","frame|Food","frame|Mega Pint","frame|Pernis Vs Wernis","frame|Spotty","frame|Test Card","fur|Catfish","fur|Coqui","fur|Dark Spectre","fur|Flaming Hot","fur|Ghost Chain","fur|Grey Alien","fur|Jaguar","fur|NSFW","fur|Werewolf","glasses|Broken Pilot Glasses","glasses|Cyber Hosky 2.0","glasses|Purple Eye Mask","glasses|Upside Down","glasses|Visor Meh","hat|Arrow","hat|Bicycle Helmet Orange","hat|Black Mask","hat|Bloody Arrow","hat|Elf Hat","hat|Fast Food Manager","hat|Forest Camo","hat|Police Error","hat|Pork Pie Hat","hat|The Fools Hat","hat|Trash Can Lid","mouth_decoration|Cigar","mouth_decoration|Flaming Hot","mouth|Snowman Error","neck|1rd Chain","neck|Blue Collar Gold Spikes"],"QCPOL":["background|Consensus 2022 Uncommon","background|Hosky Island","background|Neon","background|Prison","background|This is Fine","ear_decoration|Left Ring","eyes|Cact-eyes","eyes|Crazy Eyes","eyes|Rolls Eyes","eyes|Stoned Eyes","eyes|White Glowing Eyes","frame|Astronaut","frame|Catastrophe","frame|Crypto Magazine Halloween Edition","frame|Cut the Cake","frame|It's Raining!","frame|LED","frame|Sunlight","frame|Think S#!tty","frame|Vote","fur|Ape S#!t","fur|Frankenhosk","fur|Ginger","fur|Hoskasaur","fur|Jake","fur|LED","fur|Original Droopy Ear","fur|Original Retired","fur|Red Panda","glasses|Black Lennons","glasses|Blue Eye Mask","glasses|Eyepatch Left","glasses|Eyepatch Right","glasses|Lennon","glasses|Love Error","glasses|Night Vision Goggles","glasses|Retro Rainbow Eyes","hat|Blue Hat","hat|Bycocket Error","hat|Flat Peak","hat|Gold Ribbon Hat","hat|Halo","hat|Hero","hat|King Tutankhamun","hat|Purple Hat","hat|Space Invader","mouth_decoration|Bubblegum","mouth_decoration|Cigarette","mouth_decoration|Eat Poo","mouth_decoration|Fighter Pilot Mask","mouth_decoration|Strawberry","neck|Black Bowtie","neck|Bubblebath","neck|Diamond Chain","neck|Neck Bolts"],"SALT":["background|Blue Stepped Gradient","background|Dark Black","background|Fireworks","background|Hexagon Green","background|Hosky Island","background|Landscape","background|Old Computer","background|Pop Art","background|Web","ear_decoration|Candle Right","ear_decoration|Solar Panels","eyes|Blue Eyes","eyes|Dizzy Eyes","eyes|Hypno Eyes","eyes|Neon Sphinx Eyes","eyes|Psychedelic Eyes","eyes|Spicy Eyes","eyes|Whatsthat","frame|1rd Anonversary","frame|Crypto Magazine Halloween Edition","frame|Ded","frame|FIRED!","frame|Fingerpaint","frame|Golden Shine","frame|Lunar New Year Gold","frame|Prison Bars","frame|Shredder","frame|Traditional Painting","fur|Doberman","fur|Gold Skull","fur|Hoskrogu","fur|Hosky Island","fur|Looking The Other Way","fur|Skull","fur|X-ray","glasses|Fighter Pilot Glasses","glasses|Heads-Up Display","glasses|Thug Life","hat|Captain Error","hat|Hero 2 Error","hat|Karen","hat|Neon Sphinx Hat","hat|Prisoner 42069","hat|Pumpkin","hat|Pumpkin 2","hat|Red Lunar New Year Hat","hat|Reindeer","hat|Sombrero","hat|Trucker","mouth_decoration|Bone","mouth_decoration|Shizzle","mouth_decoration|Tooth","mouth|Meh","mouth|Snowman","neck|Neckerchief","neck|SlumDogeEx-Millionaire"],"VEGAS":["background|Black Radioactive","background|Deep Purple","background|Grey","background|Late Night","background|Light Blue Gradient","background|Lunar New Year Blue","background|Morning Gradient","background|Navy","background|Obsidian","background|Old Computer","background|Paint Splats","background|Peach","background|Starry Night","background|Urban Wall Art","eyes|Flaming Hot Eyes","eyes|Ghost Eyes","eyes|Hypno Eyes","eyes|Lightning Eyes","frame|Glass Jarsky","frame|Neon Blue","frame|Rug Me Daddy!","frame|Silver","fur|Cerberosky","fur|Coyote","fur|Festive Holiday Dog","fur|Fox","fur|Grey","fur|Late Night","fur|Mistakes Were Made","fur|Pink","fur|Raccoon","fur|Robot 2.0 Rusty","glasses|Dude","glasses|Hero Mask","hat|HBI Hat","hat|TBLH Hat","mouth_decoration|Handlebar Moustache","mouth_decoration|Snorkel","mouth|Dollar Mouth","mouth|Duckface","mouth|Flaming Hot Mouth","mouth|Sausage","mouth|Snarl","neck|Blue Bowtie","neck|Cone","neck|Medicine Barrel","neck|Red Collar"],"WEED":["background|Beach","background|Blue Gradient","background|Cosmos","background|Cyan","background|Dimalix","background|GN","background|Granite","background|Green Gradient","background|Hosky Island","background|Maffs","background|Neon Pink Gradient","background|Notepad","background|Poo","background|Sahara","ear_decoration|Bandaged Ear Right","ear_decoration|Candle Left","ear_decoration|Diamond Stud","ear_decoration|Double Right Rings","ear_decoration|Red Earphones","eyes|Clown Eyes","eyes|Envy Eyes","eyes|Hoskasaur Eyes","eyes|Hypno Dizzy Eyes","eyes|Pink Eye","frame|Out Of Ink","frame|Playing Card","frame|Poo","frame|Vegas Computer","fur|Blue Dog","fur|Radioactive Green","fur|War Paint","fur|Yellow Dog","glasses|3D Glasses Error","glasses|Goggles","glasses|Mirrored Glasses","glasses|Retro Rainbow Eyes","glasses|Sunset Glasses","glasses|Tears","hat|Crown","hat|FUD Cap","hat|Major Hosky","hat|Miner","hat|Poo Cap","hat|Santa Hat","hat|Spin Top","hat|Straw Hat","hat|Tea Cup","hat|Theme Park","hat|YOLO Hat","mouth|Stitched Up","mouth|Zipped","neck|Black and White Jester Neck","neck|Doggy Bowl","neck|Red Collar Gold Spikes"]},"weak":{"A3C":["background|After Party","background|Confetti","background|Moderator Birthday Card","frame|1rd Anonversary Fireworks","frame|Out Of Ink","frame|Torn","fur|Sphinx","fur|Sunrise","glasses|Pilot Glasses Tinted","hat|Neon Sphinx Hat","neck|Blue Bowtie"],"BAIDU":["background|Dimalix","background|Eighties","background|Moderator Birthday Card","background|Race Track","background|Test Card","eyes|LED Eyes","fur|Food Face","fur|Sphinx","fur|Swampsky","glasses|Green Laser","glasses|Pilot Glasses Tinted","glasses|Upside Down Right Way Up","hat|Bandana Error","hat|Black Mask","hat|Top Hat Blue Error","hat|Trent Barnes","mouth|Snowman"],"BONE":["background|Salvador Hosky","background|Starry Night","eyes|Left or Right Eyes","frame|Spinning Bowtie","fur|Food Face","fur|Sphinx","fur|Swampsky","hat|Neon Sphinx Hat","hat|Silver Crown Error","hat|Top Hat Blue Error","hat|Top Hat Red Error"],"EASY1":["background|Confetti","background|Urban Wall Art","eyes|Lightning Eyes","frame|Think S#!tty","fur|Hoskpig","glasses|Love Error","glasses|Yellow Laser","hat|YOLO Hat","mouth_decoration|Sick","mouth|Snowman"],"FARM":["background|Blue Grid","background|Confetti Party","background|Consensus 2022 Rare","eyes|LED Eyes","eyes|Popped Eye","frame|Neon Pink","fur|Grey Alien","fur|Red Tiger","fur|Sunrise","hat|Viking Error","mouth_decoration|Sick","neck|Blue Bowtie"],"HOSKY":["background|After Party","background|Dimalix","background|Eighties","background|Press Start","eyes|Ded Eyes","eyes|LED Eyes","eyes|Lightning Eyes","eyes|Popped Eye","frame|Astronaut","frame|Crypto Magazine Halloween Edition","frame|Neon Pink","frame|Out Of Ink","frame|Think S#!tty","frame|Torn","fur|Fingerprint","fur|Food Face","fur|Jaguar","fur|Red Tiger","fur|Sphinx","glasses|Green Laser","glasses|Love Error","glasses|Yellow Laser","hat|Bandana Error","hat|Black Mask","hat|Fighter Pilot","hat|Hero 2 Error","hat|Neon Sphinx Hat","hat|Police Error","hat|Pumpkin","hat|Top Hat Blue Error","hat|Top Hat Red Error","hat|Trent Barnes","mouth_decoration|Sick","neck|1rd Chain","neck|Blue Bowtie"],"PRIDE":["background|Lightning","background|Test Card","eyes|LED Eyes","fur|Grey Alien","fur|Jaguar","hat|Black Mask","hat|Police Error","neck|1rd Chain"],"QCPOL":["background|Hosky Island","eyes|Rolls Eyes","frame|Astronaut","frame|Catastrophe","frame|Crypto Magazine Halloween Edition","frame|It's Raining!","frame|Think S#!tty","glasses|Love Error","glasses|Retro Rainbow Eyes"],"SALT":["background|Hosky Island","background|Pop Art","eyes|Hypno Eyes","frame|1rd Anonversary","frame|Crypto Magazine Halloween Edition","hat|Captain Error","hat|Hero 2 Error","hat|Neon Sphinx Hat","hat|Pumpkin","mouth|Snowman"],"VEGAS":["background|Starry Night","background|Urban Wall Art","eyes|Hypno Eyes","eyes|Lightning Eyes","neck|Blue Bowtie"],"WEED":["background|Dimalix","background|Hosky Island","frame|Out Of Ink","frame|Vegas Computer","glasses|Retro Rainbow Eyes","hat|YOLO Hat"]},"confirmed_pools":{"398540":["QCPOL","BAIDU","HOSKY"]}};</script>
+<script>
+// cglib.js - Cash Grab sorter: CBOR, addresses, trait->pool rules, and the send + WayUp-listing transaction builder.
+// Pure JS, no libraries. Mirrors cg_send.py (tested byte-for-byte against WayUp's own listing transactions).
+const CG = (() => {
+  const POLICY = "a5bb0e5bb275a573d744a021f9b3bff73595468e002755b447e01559";
+  const WAYUP_SCRIPT = "a76f0fb801a29f591e9871576508d85b0b5f3c38774f65032f58fdad";
+  const WAYUP_FEE_ADDR_HEX = "01b471001bc26e454992f71094b0667f164b4b202d94c48894f92716e528f17fdd2d8b8f559ad61e899e31eae90b9e209cbedb1ee8a8c6c7d1";
+  const WAYUP_FEE = 1000000n;
+  const AUX_HEX = "a11902a2a1636d7367715761797570205472616e73616374696f6e"; // {674:{"msg":"Wayup Transaction"}}
+
+  // ---------- hex / bytes
+  const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
+  const unhex = (h) => { const o = new Uint8Array(h.length / 2); for (let i = 0; i < o.length; i++) o[i] = parseInt(h.substr(2 * i, 2), 16); return o; };
+  const cat = (...a) => { const n = a.reduce((s, x) => s + x.length, 0); const o = new Uint8Array(n); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+  const utf8 = (s) => new TextEncoder().encode(s);
+
+  // ---------- blake2b-256 (RFC 7693)
+  const IV = [0x6a09e667f3bcc908n, 0xbb67ae8584caa73bn, 0x3c6ef372fe94f82bn, 0xa54ff53a5f1d36f1n, 0x510e527fade682d1n, 0x9b05688c2b3e6c1fn, 0x1f83d9abfb41bd6bn, 0x5be0cd19137e2179n];
+  const SIG = [[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],[14,10,4,8,9,15,13,6,1,12,0,2,11,7,5,3],[11,8,12,0,5,2,15,13,10,14,3,6,7,1,9,4],[7,9,3,1,13,12,11,14,2,6,5,10,4,0,15,8],[9,0,5,7,2,4,10,15,14,1,11,12,6,8,3,13],[2,12,6,10,0,11,8,3,4,13,7,5,15,14,1,9],[12,5,1,15,14,13,4,10,0,7,6,3,9,2,8,11],[13,11,7,14,12,1,3,9,5,0,15,4,8,6,2,10],[6,15,14,9,11,3,0,8,12,2,13,7,1,4,10,5],[10,2,8,4,7,6,1,5,15,11,9,14,3,12,13,0]];
+  const M64 = (1n << 64n) - 1n;
+  const rotr = (x, n) => ((x >> n) | (x << (64n - n))) & M64;
+  function blake2b(input, outlen = 32) {
+    const h = IV.slice(); h[0] ^= 0x01010000n ^ BigInt(outlen);
+    let t = 0n; const blocks = Math.max(1, Math.ceil(input.length / 128));
+    for (let bi = 0; bi < blocks; bi++) {
+      const last = bi === blocks - 1; const chunk = new Uint8Array(128); chunk.set(input.subarray(bi * 128, bi * 128 + 128));
+      t += BigInt(Math.min(128, input.length - bi * 128));
+      const m = []; for (let i = 0; i < 16; i++) { let w = 0n; for (let j = 7; j >= 0; j--) w = (w << 8n) | BigInt(chunk[i * 8 + j]); m.push(w); }
+      const v = h.concat(IV); v[12] ^= t & M64; v[13] ^= t >> 64n; if (last) v[14] ^= M64;
+      const G = (a, b, c, d, x, y) => {
+        v[a] = (v[a] + v[b] + x) & M64; v[d] = rotr(v[d] ^ v[a], 32n); v[c] = (v[c] + v[d]) & M64; v[b] = rotr(v[b] ^ v[c], 24n);
+        v[a] = (v[a] + v[b] + y) & M64; v[d] = rotr(v[d] ^ v[a], 16n); v[c] = (v[c] + v[d]) & M64; v[b] = rotr(v[b] ^ v[c], 63n);
+      };
+      for (let r = 0; r < 12; r++) { const s = SIG[r % 10];
+        G(0,4,8,12,m[s[0]],m[s[1]]); G(1,5,9,13,m[s[2]],m[s[3]]); G(2,6,10,14,m[s[4]],m[s[5]]); G(3,7,11,15,m[s[6]],m[s[7]]);
+        G(0,5,10,15,m[s[8]],m[s[9]]); G(1,6,11,12,m[s[10]],m[s[11]]); G(2,7,8,13,m[s[12]],m[s[13]]); G(3,4,9,14,m[s[14]],m[s[15]]); }
+      for (let i = 0; i < 8; i++) h[i] ^= v[i] ^ v[i + 8];
+    }
+    const out = new Uint8Array(outlen); for (let i = 0; i < outlen; i++) out[i] = Number((h[i >> 3] >> BigInt(8 * (i & 7))) & 0xffn);
+    return out;
+  }
+
+  // ---------- bech32
+  const CH = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+  function polymod(v) { const G = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]; let c = 1;
+    for (const x of v) { const b = c >>> 25; c = ((c & 0x1ffffff) << 5) ^ x; for (let i = 0; i < 5; i++) if ((b >>> i) & 1) c ^= G[i]; } return c; }
+  const hrpExp = (h) => [...[...h].map((c) => c.charCodeAt(0) >> 5), 0, ...[...h].map((c) => c.charCodeAt(0) & 31)];
+  function bech32Decode(s) {
+    s = s.trim().toLowerCase(); const p = s.lastIndexOf("1"); if (p < 1) throw new Error("not a bech32 address");
+    const hrp = s.slice(0, p), data = [...s.slice(p + 1)].map((c) => { const i = CH.indexOf(c); if (i < 0) throw new Error("bad character in address"); return i; });
+    if (polymod(hrpExp(hrp).concat(data)) !== 1) throw new Error("address checksum is wrong - check for a typo");
+    let acc = 0, bits = 0; const out = [];
+    for (const v of data.slice(0, -6)) { acc = (acc << 5) | v; bits += 5; while (bits >= 8) { bits -= 8; out.push((acc >> bits) & 255); } }
+    return { hrp, bytes: new Uint8Array(out) };
+  }
+  function bech32Encode(hrp, bytes) {
+    let acc = 0, bits = 0; const d = [];
+    for (const b of bytes) { acc = (acc << 8) | b; bits += 8; while (bits >= 5) { bits -= 5; d.push((acc >> bits) & 31); } }
+    if (bits) d.push((acc << (5 - bits)) & 31);
+    const pm = polymod(hrpExp(hrp).concat(d, [0, 0, 0, 0, 0, 0])) ^ 1;
+    const chk = []; for (let i = 0; i < 6; i++) chk.push((pm >> (5 * (5 - i))) & 31);
+    return hrp + "1" + d.concat(chk).map((x) => CH[x]).join("");
+  }
+  const addrBytes = (a) => bech32Decode(a).bytes;
+  const addrString = (b) => bech32Encode((b[0] & 0x0f) === 1 ? "addr" : "addr_test", b);
+
+  // ---------- CBOR encode (values: BigInt/number ints, Uint8Array bytes, string text, Array, Map, Raw)
+  class Raw { constructor(b) { this.b = b; } }
+  function head(major, n) {
+    n = BigInt(n);
+    if (n < 24n) return new Uint8Array([(major << 5) | Number(n)]);
+    for (const [ai, sz] of [[24, 1], [25, 2], [26, 4], [27, 8]]) if (n < 1n << BigInt(8 * sz)) {
+      const o = new Uint8Array(1 + sz); o[0] = (major << 5) | ai; for (let i = 0; i < sz; i++) o[sz - i] = Number((n >> BigInt(8 * i)) & 0xffn); return o; }
+    throw new Error("too big");
+  }
+  function enc(x) {
+    if (x instanceof Raw) return x.b;
+    if (x === true) return new Uint8Array([0xf5]); if (x === false) return new Uint8Array([0xf4]); if (x === null) return new Uint8Array([0xf6]);
+    if (typeof x === "number" || typeof x === "bigint") { const n = BigInt(x); return n >= 0n ? head(0, n) : head(1, -1n - n); }
+    if (x instanceof Uint8Array) return cat(head(2, x.length), x);
+    if (typeof x === "string") { const b = utf8(x); return cat(head(3, b.length), b); }
+    if (Array.isArray(x)) return cat(head(4, x.length), ...x.map(enc));
+    if (x instanceof Map) return cat(head(5, x.size), ...[...x].flatMap(([k, v]) => [enc(k), enc(v)]));
+    throw new Error("cannot encode " + typeof x);
+  }
+
+  // ---------- CBOR decode (enough for wallet UTxOs and witness sets). Maps -> Map, byte strings -> Uint8Array, ints -> BigInt
+  function dec(b, i = 0) {
+    const ib = b[i++], mt = ib >> 5, ai = ib & 31;
+    const arg = () => { if (ai < 24) return BigInt(ai); const sz = { 24: 1, 25: 2, 26: 4, 27: 8 }[ai]; let v = 0n; for (let k = 0; k < sz; k++) v = (v << 8n) | BigInt(b[i++]); return v; };
+    if (ai === 31) {
+      if (mt === 2 || mt === 3) { const parts = []; while (b[i] !== 0xff) { const r = dec(b, i); parts.push(r[0]); i = r[1]; } i++; return [mt === 2 ? cat(...parts) : parts.join(""), i]; }
+      if (mt === 4) { const a = []; while (b[i] !== 0xff) { const r = dec(b, i); a.push(r[0]); i = r[1]; } return [a, i + 1]; }
+      if (mt === 5) { const m = new Map(); while (b[i] !== 0xff) { const k = dec(b, i); const v = dec(b, k[1]); m.set(keyOf(k[0]), v[0]); i = v[1]; } return [m, i + 1]; }
+    }
+    const v = arg();
+    if (mt === 0) return [v, i]; if (mt === 1) return [-1n - v, i];
+    if (mt === 2) { const n = Number(v); return [b.slice(i, i + n), i + n]; }
+    if (mt === 3) { const n = Number(v); return [new TextDecoder().decode(b.slice(i, i + n)), i + n]; }
+    if (mt === 4) { const a = []; for (let k = 0n; k < v; k++) { const r = dec(b, i); a.push(r[0]); i = r[1]; } return [a, i]; }
+    if (mt === 5) { const m = new Map(); for (let k = 0n; k < v; k++) { const kk = dec(b, i); const vv = dec(b, kk[1]); m.set(keyOf(kk[0]), vv[0]); i = vv[1]; } return [m, i]; }
+    if (mt === 6) { const r = dec(b, i); return [r[0], r[1]]; }           // tags (e.g. 258 sets): keep the content
+    if (mt === 7) return [ai === 21 ? true : ai === 20 ? false : null, i];
+    throw new Error("cbor");
+  }
+  const keyOf = (k) => (k instanceof Uint8Array ? hex(k) : typeof k === "bigint" ? Number(k) : k);
+  function itemEnd(b, i) {
+    const ib = b[i++], mt = ib >> 5, ai = ib & 31;
+    if (ai === 31) { while (b[i] !== 0xff) { i = itemEnd(b, i); if (mt === 5) i = itemEnd(b, i); } return i + 1; }
+    let v; if (ai < 24) v = ai; else { const sz = { 24: 1, 25: 2, 26: 4, 27: 8 }[ai]; v = 0; for (let k = 0; k < sz; k++) v = v * 256 + b[i++]; }
+    if (mt === 0 || mt === 1 || mt === 7) return i; if (mt === 2 || mt === 3) return i + v;
+    if (mt === 4) { for (let k = 0; k < v; k++) i = itemEnd(b, i); return i; }
+    if (mt === 5) { for (let k = 0; k < 2 * v; k++) i = itemEnd(b, i); return i; }
+    return itemEnd(b, i);
+  }
+
+  // ---------- wallet UTxOs (CIP-30 getUtxos hex) -> {txHash, index, addr (bytes), lovelace, assets: {policy:{name:qty}}}
+  function parseUtxo(h) {
+    const [u] = dec(unhex(h)); const [inp, out] = u;
+    let addr, val, hasDatum = false, hasScript = false;
+    if (out instanceof Map) { addr = out.get(0); val = out.get(1); hasDatum = out.has(2); hasScript = out.has(3); }
+    else { addr = out[0]; val = out[1]; hasDatum = out.length > 2; }
+    const lovelace = typeof val === "bigint" ? val : val[0];
+    const assets = {};
+    if (Array.isArray(val)) for (const [p, m] of val[1]) { assets[p] = {}; for (const [n, q] of m) assets[p][n] = BigInt(q); }
+    return { txHash: hex(inp[0]), index: Number(inp[1]), addr, lovelace: BigInt(lovelace), assets, plain: !hasDatum && !hasScript };
+  }
+
+  // ---------- trait rules -> pools
+  function poolsOf(traits, T, serial) {
+    if (T.confirmed_pools && T.confirmed_pools[String(serial)]) return { pools: T.confirmed_pools[String(serial)], unsure: [], unknown: [] };
+    const vals = new Set(Object.entries(traits).map(([f, v]) => (f + "|" + v).toLowerCase()));
+    const pools = [], unsure = [];
+    for (const p of T.pools) {
+      const trig = T._trig[p]; const weak = T._weak[p];
+      const hits = [...vals].filter((v) => trig.has(v));
+      if (hits.length) { pools.push(p); if (hits.every((v) => weak.has(v))) unsure.push(p); }
+    }
+    const unknown = [...vals].filter((v) => !T._known.has(v));
+    return { pools, unsure, unknown };
+  }
+  function prepTraits(T) {
+    T._known = new Set(T.known.map((s) => s.toLowerCase()));
+    T._trig = {}; T._weak = {};
+    for (const p of T.pools) { T._trig[p] = new Set((T.triggers[p] || []).map((s) => s.toLowerCase())); T._weak[p] = new Set((T.weak[p] || []).map((s) => s.toLowerCase())); }
+    return T;
+  }
+  const FIELDS = ["version", "background", "fur", "eyes", "ear_decoration", "hat", "neck", "mouth", "mouth_decoration", "glasses", "frame"];
+  function traitsFromMetadata(md, nameHex) {
+    try {
+      let node = md && (md["721"] || md[721] || md); node = node && (node[POLICY] || node);
+      const nm = new TextDecoder().decode(unhex(nameHex));
+      let a = node[nm] || node[nameHex] || (Object.keys(node).length === 1 ? Object.values(node)[0] : null);
+      const flat = {};
+      const walk = (d) => { if (Array.isArray(d)) d.forEach((x) => (x && typeof x === "object" && "trait_type" in x ? (flat[norm(x.trait_type)] = String(x.value)) : walk(x)));
+        else if (d && typeof d === "object") for (const [k, v] of Object.entries(d)) { if (v && typeof v === "object") walk(v); else if (v !== null && v !== "" && v !== "None") flat[norm(k)] = String(v); } };
+      walk(a || {});
+      const out = {}; for (const f of FIELDS) if (f in flat) out[f] = flat[f]; return out;
+    } catch (e) { return {}; }
+  }
+  const norm = (k) => String(k).toLowerCase().replace(/[^a-z]+/g, "_").replace(/^_|_$/g, "");
+
+  // ---------- transaction pieces
+  const value = (lov, assets) => {
+    const ps = Object.keys(assets).filter((p) => Object.keys(assets[p]).length).sort();
+    if (!ps.length) return BigInt(lov);
+    return [BigInt(lov), new Map(ps.map((p) => [unhex(p), new Map(Object.keys(assets[p]).sort().map((n) => [unhex(n), BigInt(assets[p][n])]))]))];
+  };
+  const output = (ab, lov, assets) => [ab, value(lov, assets)];
+  const minAda = (ab, assets, cpb) => (160n + BigInt(enc(output(ab, 10000000n, assets)).length)) * BigInt(cpb) + 20000n;
+  const addA = (into, p, n, q) => { into[p] = into[p] || {}; into[p][n] = (into[p][n] || 0n) + BigInt(q); };
+  const pdBytes = (b) => cat(head(2, b.length), b);
+  const constr0 = (...f) => cat(new Uint8Array([0xd8, 0x79, 0x9f]), ...f, new Uint8Array([0xff]));
+  function listingDatum(sellerBytes, payout) {
+    const pay = sellerBytes.slice(1, 29), stake = sellerBytes.slice(29, 57);
+    const addr = constr0(constr0(pdBytes(pay)), constr0(constr0(constr0(pdBytes(stake)))));
+    return constr0(cat(new Uint8Array([0x9f]), constr0(addr, enc(BigInt(payout))), new Uint8Array([0xff])), pdBytes(stake));
+  }
+  const keyAddr = (ab) => [0, 2, 4, 6].includes(ab[0] >> 4) && (ab[0] & 0x0f) === 1;
+
+  /** One transaction: sends {addrString: [nameHex]} + WayUp listings bundles [[nameHex]] at payout lovelace each + change.
+   *  utxos: parsed wallet UTxOs. changeAddr: wallet change address bytes (must be a base address: addr1q...). */
+  function build({ utxos, sends, bundles, payout, changeAddr, params, tipSlot }) {
+    const want = new Set(); let count = 0;
+    for (const ns of Object.values(sends)) for (const n of ns) { want.add(n); count++; }
+    for (const b of bundles) for (const n of b) { want.add(n); count++; }
+    if (want.size !== count) throw new Error("an NFT is in two places");
+    if (bundles.length && (changeAddr[0] >> 4) !== 0) throw new Error("listing needs a normal base wallet address (addr1q...)");
+    const cpb = BigInt(params.coinsPerByte), fa = BigInt(params.feeA), fb = BigInt(params.feeB);
+    const outs = [], datums = []; let extra = 0n;
+    for (const [a, ns] of Object.entries(sends)) {
+      const ab = addrBytes(a); if (!keyAddr(ab)) throw new Error("not a normal mainnet wallet address: " + a.slice(0, 20) + "...");
+      const as = {}; ns.forEach((n) => addA(as, POLICY, n, 1)); const ada = minAda(ab, as, cpb);
+      outs.push(enc(output(ab, ada, as))); extra += ada;
+    }
+    const contract = cat(new Uint8Array([0x11]), unhex(WAYUP_SCRIPT), changeAddr.slice(29, 57));
+    for (const ns of bundles) {
+      const d = listingDatum(changeAddr, payout); datums.push(d);
+      const as = {}; ns.forEach((n) => addA(as, POLICY, n, 1));
+      const ada = (160n + BigInt(enc([contract, value(10000000n, as), blake2b(d)]).length)) * cpb + 20000n;
+      outs.push(enc([contract, value(ada, as), blake2b(d)])); extra += ada;
+      outs.push(enc(output(unhex(WAYUP_FEE_ADDR_HEX), WAYUP_FEE, {}))); extra += WAYUP_FEE;
+    }
+    const witD = datums.length ? cat(new Uint8Array([0xd9, 0x01, 0x02, 0x9f]), ...datums, new Uint8Array([0xff])) : new Uint8Array();
+    const sdh = datums.length ? blake2b(cat(new Uint8Array([0xa0]), witD, new Uint8Array([0xa0]))) : null;
+    const aux = datums.length ? unhex(AUX_HEX) : null;
+    const usable = utxos.filter((u) => u.plain && keyAddr(u.addr));
+    let chosen = usable.filter((u) => Object.keys(u.assets[POLICY] || {}).some((n) => want.has(n)));
+    const found = new Set(chosen.flatMap((u) => Object.keys(u.assets[POLICY] || {}).filter((n) => want.has(n))));
+    if (found.size !== want.size) throw new Error((want.size - found.size) + " NFT(s) not found in the wallet");
+    const spare = usable.filter((u) => !chosen.includes(u)).sort((a, b) => Object.keys(a.assets).length - Object.keys(b.assets).length || (b.lovelace > a.lovelace ? 1 : -1));
+    for (;;) {
+      const tot = chosen.reduce((s, u) => s + u.lovelace, 0n);
+      const ch = {};
+      for (const u of chosen) for (const [p, m] of Object.entries(u.assets)) for (const [n, q] of Object.entries(m)) if (!(p === POLICY && want.has(n))) addA(ch, p, n, q);
+      const chMin = Object.keys(ch).length ? minAda(changeAddr, ch, cpb) : 1000000n;
+      const nWit = new Set(chosen.map((u) => hex(u.addr.slice(1, 29)))).size;
+      let fee = 300000n, body;
+      for (let k = 0; k < 3; k++) {
+        body = bodyOf(chosen, outs.concat([enc(output(changeAddr, (tot - extra - fee) > 0n ? tot - extra - fee : 0n, ch))]), fee, tipSlot, sdh, aux);
+        const size = BigInt(body.length + witD.length + (aux ? aux.length : 0) + nWit * 103 + 16);
+        fee = fa * size + fb + 5000n;
+      }
+      const change = tot - extra - fee;
+      if (change >= chMin) {
+        body = bodyOf(chosen, outs.concat([enc(output(changeAddr, change, ch))]), fee, tipSlot, sdh, aux);
+        const wit = datums.length ? cat(new Uint8Array([0xa1, 0x04]), witD) : new Uint8Array([0xa0]);
+        const tx = cat(new Uint8Array([0x84]), body, wit, new Uint8Array([0xf5]), aux || new Uint8Array([0xf6]));
+        if (tx.length + nWit * 103 > Number(params.maxTxSize || 16384)) throw new Error("too much in one transaction - do fewer bundles/sends");
+        return { txHex: hex(tx), bodyHex: hex(body), witDatumsHex: hex(witD), auxHex: aux ? hex(aux) : "", fee, extra, change };
+      }
+      if (!spare.length) throw new Error("not enough ADA in the wallet for the minimum ADA + fee");
+      chosen = chosen.concat([spare.shift()]);
+    }
+  }
+  function bodyOf(chosen, outsRaw, fee, tip, sdh, aux) {
+    const parts = [[0, enc(chosen.map((u) => [unhex(u.txHash), BigInt(u.index)]))], [1, cat(head(4, outsRaw.length), ...outsRaw)],
+      [2, enc(fee)], [3, enc(BigInt(tip + 7200))]];
+    if (aux) parts.push([7, enc(blake2b(aux))]);
+    parts.push([8, enc(BigInt(tip - 60))]);
+    if (sdh) parts.push([11, enc(sdh)]);
+    return cat(head(5, parts.length), ...parts.flatMap(([k, v]) => [enc(k), v]));
+  }
+  /** Signed tx from the wallet's witness set (CIP-30 signTx result). */
+  function assemble(built, walletWitHex) {
+    const w = unhex(walletWitHex); const n = w[0] & 31; let i = 1, vk = null;
+    for (let k = 0; k < n; k++) { const k0 = i; i = itemEnd(w, i); const key = w[k0]; const v0 = i; i = itemEnd(w, i); if (key === 0) vk = w.slice(v0, i); }
+    if (!vk) throw new Error("the wallet returned no signature");
+    const witD = unhex(built.witDatumsHex);
+    const wit = witD.length ? cat(new Uint8Array([0xa2, 0x00]), vk, new Uint8Array([0x04]), witD) : cat(new Uint8Array([0xa1, 0x00]), vk);
+    return hex(cat(new Uint8Array([0x84]), unhex(built.bodyHex), wit, new Uint8Array([0xf5]), built.auxHex ? unhex(built.auxHex) : new Uint8Array([0xf6])));
+  }
+  /** WayUp shows price; the listing record pays price - max(2%, 1 ADA). */
+  const payoutFor = (priceAda) => BigInt(Math.round((priceAda - Math.max(priceAda * 0.02, 1)) * 1e6));
+
+  /** Koios datum JSON -> total lovelace paid out (sum of all payouts), or null. */
+  function datumPayout(v) {
+    try { const list = v.fields[0].list; let t = 0n; for (const p of list) t += BigInt(p.fields[1].int); return t; } catch (e) { return null; }
+  }
+  /** What WayUp shows buyers for a record paying `payout` lovelace: payout / 0.98, or payout + 1 ADA when 2% < 1 ADA. */
+  const shownPrice = (payout) => { const p = Number(payout) / 1e6; return p / 0.98 * 0.02 >= 1 ? p / 0.98 : p + 1; };
+  const sellerOf = (addr) => { try { const b = bech32Decode(addr).bytes; return addrString(cat(new Uint8Array([0xe1]), b.slice(29, 57))).replace(/^addr/, "stake").slice(0, 14) + "..."; } catch (e) { return "?"; } };
+  return { POLICY, WAYUP_SCRIPT, datumPayout, shownPrice, sellerOf, hex, unhex, blake2b, bech32Decode, bech32Encode, addrBytes, addrString, enc, dec, parseUtxo, prepTraits, poolsOf,
+           traitsFromMetadata, listingDatum, build, assemble, payoutFor, keyAddr };
+})();
+
+
+</script>
+<script>
+{
+const T = CG.prepTraits(TRAITS), POOLS = TRAITS.pools;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+let market = null, mfilt = {};
+try { const s = JSON.parse(localStorage.getItem("potatomatic.scan") || "null"); if (s) { mfilt = s.f || {}; $("mmax").value = s.max || ""; $("mkind").value = s.kind || ""; $("mmin").value = s.min || 1; } } catch (e) {}
+const remember = () => { try { localStorage.setItem("potatomatic.scan", JSON.stringify({ f: mfilt, max: $("mmax").value, kind: $("mkind").value, min: $("mmin").value })); } catch (e) {} };
+
+function renderMFilt() { $("mfilt").innerHTML = POOLS.map((p) => `<button class="chip${mfilt[p] === 1 ? " on" : mfilt[p] === -1 ? " no" : ""}" data-m="${p}">${mfilt[p] === -1 ? "not " : ""}${p}</button>`).join(""); }
+$("mfilt").onclick = (e) => { const p = e.target.dataset.m; if (!p) return; mfilt[p] = mfilt[p] === 1 ? -1 : mfilt[p] === -1 ? 0 : 1; renderMFilt(); remember(); render(); };
+for (const id of ["mmax", "mkind", "mmin"]) { $(id).oninput = $(id).onchange = () => { remember(); render(); }; }
+document.querySelectorAll("input[name=mm]").forEach((r) => (r.onchange = render));
+
+function load(j) {
+  return j.listings.map((u) => {
+    const items = u.assets.map((a) => { const nm = new TextDecoder().decode(CG.unhex(a.hex)); const m = nm.match(/(\d+)\s*$/); const serial = m ? +m[1] : 0;
+      const tr = CG.traitsFromMetadata(a.md, a.hex); return { serial, hex: a.hex, ...CG.poolsOf(tr, T, serial), known: !!Object.keys(tr).length }; });
+    const pay = CG.datumPayout(u.datum);
+    return { seller: CG.sellerOf(u.address), items, price: pay == null ? null : CG.shownPrice(pay) };
+  }).filter((l) => l.price != null);
+}
+$("mscan").onclick = async () => {
+  const st = $("mstat"); $("mscan").disabled = true; st.textContent = "Loading...";
+  try {
+    const r = await fetch("market.json?" + Date.now()); const j = await r.json();
+    if (!r.ok) st.textContent = j.error || "The first scan is still running - try again in a few minutes.";
+    else { market = load(j); st.textContent = `${market.length} listings (${market.filter((l) => l.items.length === 1).length} singles, ${market.filter((l) => l.items.length > 1).length} bundles) - scanned ${j.scanned}, refreshes every 15 min`; render(); }
+  } catch (e) { st.textContent = "Couldn't load the scan: " + (e.message || e); }
+  $("mscan").disabled = false;
+};
+function render() {
+  if (!market) return;
+  const inc = POOLS.filter((p) => mfilt[p] === 1), exc = POOLS.filter((p) => mfilt[p] === -1), all = document.querySelector("input[name=mm]:checked").value === "all";
+  const max = parseFloat($("mmax").value), kind = $("mkind").value, minHits = Math.max(1, +$("mmin").value || 1);
+  const ok = (it) => (!inc.length || (all ? inc.every((p) => it.pools.includes(p)) : inc.some((p) => it.pools.includes(p)))) && !exc.some((p) => it.pools.includes(p));
+  const tag = inc.length ? inc.join(all ? "+" : "/") : "NFT";
+  const res = market.filter((l) => (kind === "1" ? l.items.length === 1 : kind === "b" ? l.items.length > 1 : true))
+    .map((l) => { const hit = l.items.filter(ok); return { ...l, hit, per: hit.length ? l.price / hit.length : Infinity }; })
+    .filter((l) => l.hit.length && (l.items.length === 1 ? (isNaN(max) || l.per <= max) : l.hit.length >= minHits)).sort((a, b) => a.per - b.per);
+  $("msum").textContent = `${res.length} listing${res.length === 1 ? "" : "s"}: ${kind === "1" ? "singles" : kind === "b" ? "bundles" : "singles and bundles"} with ${inc.length ? inc.join(all ? " + " : " or ") : "any cash grab"}${exc.length ? " (not " + exc.join(", ") + ")" : ""}${kind !== "1" && minHits > 1 ? `, bundles holding ${minHits}+` : ""}${kind !== "b" && !isNaN(max) ? `, singles at ${max} ADA or less` : ""} - best price per ${tag} first`;
+  $("mres").innerHTML = res.slice(0, 200).map((l) => {
+    const single = l.items.length === 1, list = single ? l.items : l.hit;
+    return `<div class="lst"><div><b>${single ? "Single #" + l.items[0].serial : `Bundle of ${l.items.length} - ${l.hit.length} ${esc(tag)}`}</b>
+      <div class="items">${esc(list.map((it) => "#" + it.serial + " " + (it.pools.join("/") || "-") + (it.unsure.length || it.unknown.length || !it.known ? " (check)" : "")).join(" · "))}</div></div>
+      <div class="pr">${l.per.toFixed(2)} ADA<span>${single ? "listed price" : `${l.price.toFixed(1)} ADA ÷ ${l.hit.length} each`}</span></div>
+      <div class="m">Seller ${esc(l.seller)} · open on WayUp: ${list.slice(0, 15).map((it) => `<a href="https://www.wayup.io/collection/${CG.POLICY}/asset/${esc(it.hex)}" target="_blank" rel="noopener">#${it.serial}</a>`).join(" ")}</div></div>`;
+  }).join("") || `<div class="lst"><div>Nothing matches - try a higher single price, a lower bundle minimum, or fewer pools.</div></div>`;
+}
+renderMFilt();
+}
+</script>
+</body>
+</html>
