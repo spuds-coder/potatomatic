@@ -52,6 +52,17 @@ button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,s
 </svg>
 </div>
 
+<style>
+.menu{position:fixed;top:12px;right:12px;z-index:5}
+.menu summary{list-style:none;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:700;min-height:44px;box-shadow:0 6px 18px #0002}
+.menu summary::-webkit-details-marker{display:none}
+.menu nav{position:absolute;right:0;margin-top:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #0003;min-width:210px;overflow:hidden}
+.menu nav a{display:block;padding:12px 16px;color:var(--ink);text-decoration:none;font-weight:600}
+.menu nav a:hover,.menu nav a:focus-visible{background:light-dark(#f3e8d4,#2a2533)}
+</style>
+<details class="menu" id="menu"><summary>Menu &#9662;</summary>
+  <nav><a href="#find">Find listed cash grabs</a><a href="#semi-useless-data">semi useless data</a></nav>
+</details>
 <div class="wrap">
 <header class="hero">
   <h1>Spud's Toolbox</h1>
@@ -65,8 +76,8 @@ button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,s
 .apr th:first-child,.apr td:first-child{text-align:left}.apr th{font-size:13px;color:var(--mute);font-weight:600;vertical-align:bottom;white-space:normal}
 .apr td.best{color:var(--tag);font-weight:700}
 </style>
-<section class="card apr" aria-label="Rug pool APR">
-  <h2>Rug pool APR and floors</h2>
+<section class="card apr" id="semi-useless-data" aria-label="Rug pool APR" hidden>
+  <h2>Semi useless data: rug pool APR and floors</h2>
   <p class="mute" id="aprmeta" style="margin-top:0">Loading...</p>
   <div id="aprtab"></div>
   <p class="mute" style="margin-bottom:0">How it's worked out: each pool's $HOSKY per Cash Grab per epoch (from hosky.io's Rug Pools page) x the $HOSKY price in ADA x 73 epochs a year, divided by what the Cash Grab costs on WayUp right now.
@@ -84,7 +95,7 @@ button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,s
 .go{background:var(--ink);color:var(--card);border-color:var(--ink);font-size:17px;padding:10px 18px}
 progress{width:100%;height:10px}
 </style>
-<section class="card" aria-label="Search">
+<section class="card" id="find" aria-label="Search">
   <p class="step">1. Your pool <span class="mute">(tap once = must match, twice = must not match)</span></p>
   <div class="chips" id="mfilt"></div>
   <div class="row" style="margin-top:8px"><label><input type="radio" name="mm" value="any" checked> any of them</label><label><input type="radio" name="mm" value="all"> all of them on the same NFT</label></div>
@@ -457,6 +468,15 @@ async function loadApr() {
     $("aprmeta").textContent = `Epoch ${rw.epoch} · $HOSKY ${(hoskyAda * 1e6).toFixed(4)} ADA per million · cheapest single on WayUp ${floor.toFixed(1)} ADA · rates checked ${rw.updated || ""}, listings ${j.scanned}`;
   } catch (e) { $("aprmeta").textContent = "Couldn't load the rug pool rates: " + (e.message || e); }
 }
+function showView() {                        // menu: "semi useless data" shows the APR card on its own
+  const apr = location.hash === "#semi-useless-data";
+  $("semi-useless-data").hidden = !apr;
+  $("find").hidden = apr; $("msum").hidden = apr; $("mres").hidden = apr;
+  $("menu").open = false;
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", showView);
+showView();
 loadApr();
 
 renderMFilt();
