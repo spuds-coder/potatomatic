@@ -452,8 +452,12 @@ async function loadApr() {
     FLOORS = {};
     for (const l of singles) for (const p of l.items[0].pools) if (!FLOORS[p] || l.price < FLOORS[p]) FLOORS[p] = l.price;
     renderMFilt();
-    const rw = j.rewards;
-    if (!rw || !rw.pools) { $("aprmeta").textContent = "Rug pool rates aren't available yet."; return; }
+    const rw = Object.assign({}, j.rewards || {});
+    try {                                      // rewards.json = rates pushed from the PC each epoch (newer wins)
+      const pr = await (await fetch("rewards.json?" + Date.now())).json();
+      if (pr && pr.pools && (!rw.epoch || pr.epoch >= rw.epoch)) Object.assign(rw, { epoch: pr.epoch, pools: pr.pools, updated: pr.updated });
+    } catch (e) {}
+    if (!rw.pools || !Object.keys(rw.pools).length || !rw.hosky_usd) { $("aprmeta").textContent = "Rug pool rates aren't available yet."; return; }
     const floor = Math.min(...singles.map((l) => l.price));
     const hoskyAda = rw.hosky_usd / rw.ada_usd, perYear = 73, SH = 1.5;   // S#!tty NFT: +50%
     const pct = (hosky, cost) => cost ? (hosky * hoskyAda * perYear / cost * 100) : null;
