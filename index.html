@@ -84,7 +84,7 @@ html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper{s
 progress{width:100%;height:10px}
 </style>
 <section class="card" id="find" aria-label="Search">
-  <p class="step">1. Your pool <span class="mute">(tap once = must match, twice = must not match; floor = cheapest single listed with that pool's traits)</span></p>
+  <p class="step">1. Your pool <span class="mute">(tap to pick, tap again to unpick; floor = cheapest single listed with that pool's traits)</span></p>
   <div class="chips" id="mfilt"></div>
   <div class="row" style="margin-top:8px"><label><input type="radio" name="mm" value="any" checked> any of them</label><label><input type="radio" name="mm" value="all"> all of them on the same NFT</label></div>
   <p class="step">2. Singles up to <input id="mmax" type="number" min="0" step="0.5" style="width:100px" placeholder="any"> ADA</p>
@@ -414,12 +414,12 @@ const T = CG.prepTraits(TRAITS), POOLS = TRAITS.pools;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 let market = null, mfilt = {};
-try { const s = JSON.parse(localStorage.getItem("potatomatic.scan") || "null"); if (s) { mfilt = s.f || {}; $("mmax").value = s.max || ""; $("mkind").value = s.kind || ""; $("mmin").value = s.min || 1; } } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem("potatomatic.scan") || "null"); if (s) { mfilt = s.f || {}; for (const k in mfilt) if (mfilt[k] !== 1) delete mfilt[k]; $("mmax").value = s.max || ""; $("mkind").value = s.kind || ""; $("mmin").value = s.min || 1; } } catch (e) {}
 const remember = () => { try { localStorage.setItem("potatomatic.scan", JSON.stringify({ f: mfilt, max: $("mmax").value, kind: $("mkind").value, min: $("mmin").value })); } catch (e) {} };
 
 let FLOORS = {};                             // pool -> cheapest single listed with its traits (ADA)
 function renderMFilt() { $("mfilt").innerHTML = POOLS.map((p) => `<button class="chip${mfilt[p] === 1 ? " on" : mfilt[p] === -1 ? " no" : ""}" data-m="${p}">${mfilt[p] === -1 ? "not " : ""}${p}${FLOORS[p] ? `<span class="fl">floor ${FLOORS[p].toFixed(1)} ₳</span>` : ""}</button>`).join(""); }
-$("mfilt").onclick = (e) => { const b = e.target.closest("[data-m]"); const p = b && b.dataset.m; if (!p) return; mfilt[p] = mfilt[p] === 1 ? -1 : mfilt[p] === -1 ? 0 : 1; renderMFilt(); remember(); render(); };
+$("mfilt").onclick = (e) => { const b = e.target.closest("[data-m]"); const p = b && b.dataset.m; if (!p) return; mfilt[p] = mfilt[p] === 1 ? 0 : 1; renderMFilt(); remember(); render(); };
 for (const id of ["mmax", "mkind", "mmin"]) { $(id).oninput = $(id).onchange = () => { remember(); render(); }; }
 document.querySelectorAll("input[name=mm]").forEach((r) => (r.onchange = render));
 
