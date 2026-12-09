@@ -410,11 +410,15 @@ const CG = (() => {
 </script>
 <script>
 {
-const T = CG.prepTraits(TRAITS), POOLS = TRAITS.pools;
+// Dec 8: WEED is no longer a rug pool (its delegators moved to BONE). RETIRED pools are hidden everywhere;
+// MERGE maps a retired pool's traits onto another pool.
+const RETIRED = ["WEED"], MERGE = { WEED: "BONE" };   // Dec 8: WEED traits now count as BONE matches
+const T = CG.prepTraits(TRAITS), POOLS = TRAITS.pools.filter((p) => !RETIRED.includes(p));
+const fixPools = (r) => { const ps = new Set(); for (const p of r.pools) { if (MERGE[p]) ps.add(MERGE[p]); else if (!RETIRED.includes(p)) ps.add(p); } return { ...r, pools: [...ps] }; };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 let market = null, mfilt = {};
-try { const s = JSON.parse(localStorage.getItem("potatomatic.scan") || "null"); if (s) { mfilt = s.f || {}; for (const k in mfilt) if (mfilt[k] !== 1) delete mfilt[k]; $("mmax").value = s.max || ""; $("mkind").value = s.kind || ""; $("mmin").value = s.min || 1; } } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem("potatomatic.scan") || "null"); if (s) { mfilt = s.f || {}; for (const k in mfilt) if (mfilt[k] !== 1 || RETIRED.includes(k)) delete mfilt[k]; $("mmax").value = s.max || ""; $("mkind").value = s.kind || ""; $("mmin").value = s.min || 1; } } catch (e) {}
 const remember = () => { try { localStorage.setItem("potatomatic.scan", JSON.stringify({ f: mfilt, max: $("mmax").value, kind: $("mkind").value, min: $("mmin").value })); } catch (e) {} };
 
 let FLOORS = {};                             // pool -> cheapest single listed with its traits (ADA)
@@ -426,7 +430,7 @@ document.querySelectorAll("input[name=mm]").forEach((r) => (r.onchange = render)
 function load(j) {
   return j.listings.map((u) => {
     const items = u.assets.map((a) => { const nm = new TextDecoder().decode(CG.unhex(a.hex)); const m = nm.match(/(\d+)\s*$/); const serial = m ? +m[1] : 0;
-      const tr = CG.traitsFromMetadata(a.md, a.hex); return { serial, hex: a.hex, ...CG.poolsOf(tr, T, serial), known: !!Object.keys(tr).length }; });
+      const tr = CG.traitsFromMetadata(a.md, a.hex); return { serial, hex: a.hex, ...fixPools(CG.poolsOf(tr, T, serial)), known: !!Object.keys(tr).length }; });
     const pay = CG.datumPayout(u.datum);
     return { seller: CG.sellerOf(u.address), items, price: pay == null ? null : CG.shownPrice(pay) };
   }).filter((l) => l.price != null);
@@ -476,7 +480,7 @@ async function loadApr() {
     const pct = (hosky, cost) => cost ? (hosky * hoskyAda * perYear / cost * 100) : null;
     const f = (v) => v == null ? "-" : (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + "%";
     const fp = (v) => v == null ? "-" : "+" + f(v);       // APR a bonus adds on top of the plain APR
-    const rows = Object.entries(rw.pools).map(([name, r]) => {
+    const rows = Object.entries(rw.pools).filter(([name]) => !RETIRED.includes(name)).map(([name, r]) => {
       const nft = r.hosky_per_nft_unit * 100;                       // what hosky.io shows as /NFT
       const ms = singles.filter((l) => l.items[0].pools.includes(name));
       const mfloor = ms.length ? Math.min(...ms.map((l) => l.price)) : null;
