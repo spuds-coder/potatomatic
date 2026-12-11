@@ -63,7 +63,7 @@ html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#
 .menu nav a:hover,.menu nav a:focus-visible{background:light-dark(#f3e8d4,#2a2533)}
 </style>
 <details class="menu" id="menu"><summary>Menu &#9662;</summary>
-  <nav><a href="#find">Find listed cash grabs</a><a href="#semi-useless-data">semi useless data</a><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a></nav>
+  <nav><a href="#find">Find listed cash grabs</a><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a><a href="#semi-useless-data">semi useless data</a></nav>
 </details>
 <div class="wrap">
 <header class="hero">
@@ -108,25 +108,7 @@ progress{width:100%;height:10px}
 <div id="mres"></div>
 <p class="mute" style="text-align:center;color:inherit;opacity:.75">Prices are what WayUp shows, worked out from each listing's on-chain record. Tap a number to open it on WayUp and buy there. "(check)" = rare trait, confirm the pool on hosky.io.</p>
 
-<style>
-.apr{overflow-x:auto}.apr table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
-.apr th,.apr td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
-.apr th:first-child,.apr td:first-child{text-align:left}.apr th{font-size:13px;color:var(--mute);font-weight:600;vertical-align:bottom;white-space:normal}
-.apr td.best{color:var(--tag);font-weight:700}
-</style>
-<section class="card apr" id="semi-useless-data" aria-label="Rug pool APR">
-  <h2>Semi useless data: rug pool APR and floors</h2>
-  <p class="mute" id="aprmeta" style="margin-top:0">Loading...</p>
-  <div id="aprtab"></div>
-  <p class="mute" style="margin-bottom:0">How it's worked out: each pool's $HOSKY per Cash Grab per epoch (from hosky.io) x the $HOSKY price in ADA x 73 epochs a year, divided by what the Cash Grab costs on WayUp right now.
-  Each row adds up left to right, all priced at the cheapest single with that pool's traits:
-  <b>plain</b> (no bonuses) <b>+ matching traits</b> (doubles it) <b>+ a S#!tty NFT</b> in the wallet (another 50% on top; its own cost is not counted)
-  <b>+ loyalty</b> (doubles everything again once the CG has stayed with the same pool for 5 epochs; hosky.io's own estimates assume full loyalty, its per-NFT rate does not include it)
-  <b>= All 4</b> (6x plain). Because the bonuses multiply, each later one adds more.
-  <b>ADA stake APR</b> = extra $HOSKY on each ADA you delegate, on top of normal ADA staking rewards (WRFGS pays no ADA rewards).
-  <b>Floor</b> = cheapest single with the pool's traits; <b>best bundle</b> = lowest bundle price divided by the matching CGs inside; <b>listed</b> = matching CGs on WayUp right now.
-  Rates change every epoch and $HOSKY's price moves - not financial advice.</p>
-</section>
+
 
 <section id="both" aria-label="Sort n Send and Pool Dumper"><span class="toolanchor" id="sort-n-send"></span><span class="toolanchor" id="pool-dumper"></span>
 <style>
@@ -231,6 +213,26 @@ progress{width:100%;height:10px}
   <div id="msg" role="status"></div>
 </section>
 </div>
+</section>
+
+<style>
+.apr{overflow-x:auto}.apr table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+.apr th,.apr td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.apr th:first-child,.apr td:first-child{text-align:left}.apr th{font-size:13px;color:var(--mute);font-weight:600;vertical-align:bottom;white-space:normal}
+.apr td.best{color:var(--tag);font-weight:700}
+</style>
+<section class="card apr" id="semi-useless-data" aria-label="Rug pool APR">
+  <h2>Semi useless data: rug pool APR and floors</h2>
+  <p class="mute" id="aprmeta" style="margin-top:0">Loading...</p>
+  <div id="aprtab"></div>
+  <p class="mute" style="margin-bottom:0">How it's worked out: each pool's $HOSKY per Cash Grab per epoch (from hosky.io) x the $HOSKY price in ADA x 73 epochs a year, divided by what the Cash Grab costs on WayUp right now.
+  Each row adds up left to right, all priced at the cheapest single with that pool's traits:
+  <b>plain</b> (no bonuses) <b>+ matching traits</b> (doubles it) <b>+ a S#!tty NFT</b> in the wallet (another 50% on top; its own cost is not counted)
+  <b>+ loyalty</b> (doubles everything again once the CG has stayed with the same pool for 5 epochs; hosky.io's own estimates assume full loyalty, its per-NFT rate does not include it)
+  <b>= All 4</b> (6x plain). Because the bonuses multiply, each later one adds more.
+  <b>ADA stake APR</b> = extra $HOSKY on each ADA you delegate, on top of normal ADA staking rewards (WRFGS pays no ADA rewards).
+  <b>Floor</b> = cheapest single with the pool's traits; <b>best bundle</b> = lowest bundle price divided by the matching CGs inside; <b>listed</b> = matching CGs on WayUp right now.
+  Rates change every epoch and $HOSKY's price moves - not financial advice.</p>
 </section>
 
 </div>
