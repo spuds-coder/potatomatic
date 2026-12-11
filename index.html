@@ -54,7 +54,7 @@ button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,s
 
 <style>
 .menu{position:fixed;top:12px;right:12px;z-index:5}
-html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper{scroll-margin-top:72px}
+html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#both{scroll-margin-top:72px}
 .soon{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#fff;background:var(--spudd);border-radius:999px;padding:2px 8px;vertical-align:middle}
 .menu summary{list-style:none;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:700;min-height:44px;box-shadow:0 6px 18px #0002}
 .menu summary::-webkit-details-marker{display:none}
@@ -63,7 +63,7 @@ html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper{s
 .menu nav a:hover,.menu nav a:focus-visible{background:light-dark(#f3e8d4,#2a2533)}
 </style>
 <details class="menu" id="menu"><summary>Menu &#9662;</summary>
-  <nav><a href="#find">Find listed cash grabs</a><a href="#semi-useless-data">semi useless data</a><a href="#sort-n-send">Sort n Send <span class="soon">coming soon</span></a><a href="#pool-dumper">Pool Dumper <span class="soon">coming soon</span></a></nav>
+  <nav><a href="#find">Find listed cash grabs</a><a href="#semi-useless-data">semi useless data</a><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a></nav>
 </details>
 <div class="wrap">
 <header class="hero">
@@ -128,13 +128,109 @@ progress{width:100%;height:10px}
   Rates change every epoch and $HOSKY's price moves - not financial advice.</p>
 </section>
 
-<section class="card" id="sort-n-send" aria-label="Sort n Send">
-  <h2>Sort n Send <span class="soon">coming soon</span></h2>
-  <p style="margin:0">Send all of one pool's Cash Grabs to the wallet you pick, in one transaction: "send all BONE to my main wallet".</p>
+<section id="both" aria-label="Sort n Send and Pool Dumper"><span class="toolanchor" id="sort-n-send"></span><span class="toolanchor" id="pool-dumper"></span>
+<style>
+#tools .badge{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--spudd);border-radius:999px;padding:2px 10px;vertical-align:middle}
+#tools .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 8px 24px #0002}
+#tools .card.off{opacity:.45;pointer-events:none}
+#tools .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--card);font-weight:800;font-size:14px;margin-right:8px}
+#tools .go{background:var(--ink);color:var(--card);border-color:var(--ink);width:100%;font-size:17px}
+#tools .go:disabled{opacity:.4;cursor:default}
+#tools .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#tools .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#tools .chip{min-height:38px;padding:4px 12px;border-radius:999px;font-size:15px}#tools .chip.on{background:var(--tag);color:#fff;border-color:var(--tag)}
+#tools label.f{display:block;font-weight:600;margin:10px 0 4px}
+#tools input.addr{width:100%;font-family:ui-monospace,monospace;font-size:13px}
+#tools .sum{display:grid;gap:8px;margin:6px 0 12px}
+#tools .line{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+#tools .line b{font-size:22px;font-stretch:112%}#tools .line .ic{font-size:20px}
+#tools .line.send{border-color:var(--tag)}#tools .line.list{border-color:var(--spudd)}
+#tools details{margin-top:6px}#tools summary{cursor:pointer;color:var(--mute);font-size:14px}
+#tools .ids{font-size:13px;color:var(--mute);word-break:break-word}
+#tools .cost{display:flex;justify-content:space-between;font-size:15px;border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
+#tools #msg{white-space:pre-wrap;font-size:14px;margin-top:10px}
+#tools .row.sw{flex-wrap:nowrap;align-items:center}#tools .sw>span{flex:1}
+#tools .sw input{appearance:none;width:44px;height:26px;min-height:26px;padding:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .15s}
+#tools .sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}
+#tools .sw input:checked{background:var(--tag)}#tools .sw input:checked::after{left:21px}
+#tools .modes{display:inline-flex;gap:4px;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
+#tools .modes a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:6px 14px;border-radius:999px}#tools .modes a.on{background:var(--ink);color:var(--card)}
+#tools .hide{display:none!important}
+#tools .listed{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px}
+#tools .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}#tools .hd h2{margin:0 0 .3em}
+#tools .mini{min-height:36px;padding:4px 12px;font-size:14px;border-radius:999px;flex:none}#tools .mini.on{background:var(--ink);color:var(--card)}
+#tools .flipcard{perspective:1400px;background:none;border:0;box-shadow:none;padding:0}
+#tools .flip{display:grid;transition:transform .55s cubic-bezier(.3,.1,.2,1);transform-style:preserve-3d}
+#tools .flip.over{transform:rotateY(180deg)}
+#tools .face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 24px #0002}
+#tools .back{transform:rotateY(180deg)}#tools .flip:not(.over) .back,#tools .flip.over .front{visibility:hidden;transition:visibility 0s .28s}
+@media (prefers-reduced-motion:reduce){#tools .flip{transition:none}}
+#tools .saved{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px}#tools .ct{display:inline-flex;align-items:center}#tools .ct .mini{border-radius:999px 0 0 999px;border-right:0}
+#tools .x{min-height:36px;padding:0 10px;border-radius:0 999px 999px 0;font-size:16px;line-height:1;color:var(--mute)}
+#tools .route:first-child{border-top:0;margin-top:0;padding-top:4px}
+#tools .route{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}#tools .route .hd b{font-size:15px}
+#tools .ok{color:var(--tag);font-weight:700}#tools .bad{color:var(--warn);font-weight:700}
+#tools .head{text-align:center;margin:8px 0 4px}#tools .head h2{font-size:clamp(24px,4.5vw,32px)}
+#tools .head p{margin:4px auto;max-width:560px}.toolanchor{display:block;height:0}
+#tools{max-width:640px;margin:0 auto}
+</style>
+<div id="tools">
+<header class="head">
+  <h2 id="ttl">Sort n Send + Pool Dumper <span class="badge">new</span></h2>
+  <p id="sub">Send one pool's Cash Grabs to another wallet and list the rest as WayUp bundles, in <b>one transaction you sign once</b>.</p>
+  <nav class="modes" id="modes"><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a></nav>
+  <p class="mute">Nothing happens until you approve it in your wallet. Never asks for a seed phrase.</p>
+</header>
+
+<section class="card" id="c1">
+  <h2><span class="n">1</span>Connect your wallet</h2>
+  <div class="row" id="wallets"><span class="mute">Looking for wallets...</span></div>
+  <p class="mute" id="who" style="margin:8px 0 0"></p>
+  <div class="listed hide" id="listed"><span id="listedTxt"></span><button class="mini" id="unlist">Unlist all</button></div>
+  <div class="mute" id="unlistMsg" role="status" style="white-space:pre-wrap;margin-top:6px"></div>
 </section>
-<section class="card" id="pool-dumper" aria-label="Pool Dumper">
-  <h2>Pool Dumper <span class="soon">coming soon</span></h2>
-  <p style="margin:0">Turn your Cash Grabs into WayUp bundles of matching pools, ready for pool collectors to buy.</p>
+
+<section class="card off flipcard" id="c2">
+ <div class="flip" id="flip">
+  <div class="face front" id="front">
+   <div class="hd"><h2><span class="n" id="n2">2</span>Sort n Send</h2><button class="mini" id="multiBtn">&#128260; Send to many wallets</button></div>
+   <div class="mute">Pools to send (WEED counts as BONE):</div>
+   <div class="chips" id="sendPools"></div>
+   <label class="f" for="to">Send them to</label>
+   <input class="addr" id="to" placeholder="addr1q... or $handle" spellcheck="false" autocomplete="off">
+   <div class="mute" id="toNote"></div>
+  </div>
+  <div class="face back" id="back">
+   <div class="hd"><h2><span class="n" id="n2b">2</span>Sort n Send <span class="mute" style="font-weight:600;font-size:15px">many wallets</span></h2><button class="mini on" id="oneBtn">&#128260; Just one wallet</button></div>
+   <p class="mute" style="margin:0 0 4px">Each wallet gets its own pools - handy when your wallets are staked to different rug pools.</p>
+   <div id="routes"></div>
+   <button class="mini" id="addRoute" style="margin-top:10px">+ Add another wallet</button>
+  </div>
+ </div>
+</section>
+
+<section class="card off" id="c3">
+  <h2><span class="n" id="n3">3</span>Pool Dumper</h2>
+  <div class="row">
+    <label id="sizeLbl">Bundles of <input id="size" type="number" min="1" max="30" style="width:76px"></label>
+    <label>at <input id="price" type="number" min="2" step="0.5" style="width:96px"> ADA each</label>
+  </div>
+  <div class="mute" id="priceNote" style="margin-top:6px"></div>
+  <label class="row sw" id="dumpRow" style="gap:10px;margin-top:10px"><input type="checkbox" id="dumper" role="switch"> <span><b>Pool dumper</b> <span class="mute">- each bundle is one pool</span></span></label>
+  <label class="row sw" id="suggestRow" style="gap:10px;margin-top:10px"><input type="checkbox" id="suggest" role="switch"> <span><b>Suggested sizes</b> <span class="mute">- leftovers combined so there are no tiny bundles</span></span></label>
+  <label class="row sw" id="smallRow" style="gap:10px;margin-top:10px"><input type="checkbox" id="small" role="switch"> <span><b>List leftovers too</b> <span class="mute">- leftovers go in smaller bundles, same price per Cash Grab</span></span></label>
+  <div class="mute" style="margin-top:8px">Keep these pools (don't bundle):</div>
+  <div class="chips" id="keepPools"></div>
+  <label class="row" style="gap:10px;margin-top:6px;flex-wrap:nowrap"><input type="checkbox" id="loose" style="min-height:22px;width:22px;flex:none"> <span style="flex:1">Also bundle ones with traits I don't recognise <span class="mute" id="looseN"></span></span></label>
+</section>
+
+<section class="card off" id="c4">
+  <h2><span class="n" id="n4">4</span>Check and sign</h2>
+  <div class="sum" id="sum"></div>
+  <button class="go" id="sign" disabled>Sign once &amp; submit</button>
+  <div id="msg" role="status"></div>
+</section>
+</div>
 </section>
 
 </div>
@@ -325,7 +421,7 @@ const CG = (() => {
   function build({ utxos, sends, bundles, payout, changeAddr, params, tipSlot }) {
     const want = new Set(); let count = 0;
     for (const ns of Object.values(sends)) for (const n of ns) { want.add(n); count++; }
-    for (const b of bundles) for (const n of b) { want.add(n); count++; }
+    for (const b of bundles) for (const n of (Array.isArray(b) ? b : b.names)) { want.add(n); count++; }
     if (want.size !== count) throw new Error("an NFT is in two places");
     if (bundles.length && (changeAddr[0] >> 4) !== 0) throw new Error("listing needs a normal base wallet address (addr1q...)");
     const cpb = BigInt(params.coinsPerByte), fa = BigInt(params.feeA), fb = BigInt(params.feeB);
@@ -336,8 +432,11 @@ const CG = (() => {
       outs.push(enc(output(ab, ada, as))); extra += ada;
     }
     const contract = cat(new Uint8Array([0x11]), unhex(WAYUP_SCRIPT), changeAddr.slice(29, 57));
-    for (const ns of bundles) {
-      const d = listingDatum(changeAddr, payout); datums.push(d);
+    const seenD = new Set();
+    for (const b of bundles) {                  // b = [nameHex...] (uses `payout`) or {names, payout}
+      const ns = Array.isArray(b) ? b : b.names, pay = Array.isArray(b) ? payout : b.payout;
+      const d = listingDatum(changeAddr, pay);
+      if (!seenD.has(hex(d))) { seenD.add(hex(d)); datums.push(d); }   // same price = same datum; witness it once
       const as = {}; ns.forEach((n) => addA(as, POLICY, n, 1));
       const ada = (160n + BigInt(enc([contract, value(10000000n, as), blake2b(d)]).length)) * cpb + 20000n;
       outs.push(enc([contract, value(ada, as), blake2b(d)])); extra += ada;
@@ -388,9 +487,75 @@ const CG = (() => {
     const w = unhex(walletWitHex); const n = w[0] & 31; let i = 1, vk = null;
     for (let k = 0; k < n; k++) { const k0 = i; i = itemEnd(w, i); const key = w[k0]; const v0 = i; i = itemEnd(w, i); if (key === 0) vk = w.slice(v0, i); }
     if (!vk) throw new Error("the wallet returned no signature");
-    const witD = unhex(built.witDatumsHex);
-    const wit = witD.length ? cat(new Uint8Array([0xa2, 0x00]), vk, new Uint8Array([0x04]), witD) : cat(new Uint8Array([0xa1, 0x00]), vk);
+    const witD = unhex(built.witDatumsHex), rd = built.redeemersHex ? unhex(built.redeemersHex) : new Uint8Array();
+    const wit = rd.length ? cat(new Uint8Array([0xa3, 0x00]), vk, new Uint8Array([0x04]), witD, new Uint8Array([0x05]), rd)
+      : witD.length ? cat(new Uint8Array([0xa2, 0x00]), vk, new Uint8Array([0x04]), witD) : cat(new Uint8Array([0xa1, 0x00]), vk);
     return hex(cat(new Uint8Array([0x84]), unhex(built.bodyHex), wit, new Uint8Array([0xf5]), built.auxHex ? unhex(built.auxHex) : new Uint8Array([0xf6])));
+  }
+  // ---------- unlist (cancel WayUp listings). Mirrors WayUp's own cancel txs: redeemer Constr1[], script by reference input,
+  // owner's stake key as required signer, 1 ADA WayUp fee output, collateral + collateral return.
+  const WAYUP_REF = ["c8d428cc0903d9f70555ae4c167386696df59af5c3dbd155f8102414d62fb930", 0];
+  const REF_SCRIPT_BYTES = 1606n;
+  const EX = [160000n, 48000000n];          // per listing; WayUp's cancels use 75,391-112,367 mem / 21-32M steps
+  const set258 = (arr) => cat(new Uint8Array([0xd9, 0x01, 0x02]), enc(arr));
+  const cmpIn = (a, b) => (a.txHash < b.txHash ? -1 : a.txHash > b.txHash ? 1 : a.index - b.index);
+  /** Script data hash for PlutusV2 (verified against WayUp cancel tx c4c1fdc4...). */
+  const scriptDataHash = (redeemers, datums, v2) => blake2b(cat(redeemers, datums, new Uint8Array([0xa1, 0x01]), enc(v2.map(BigInt))));
+  /** listings: [{txHash, index, lovelace, assets, datumHex}] owned by this wallet (datum owner = its stake key).
+   *  utxos: wallet UTxOs (parsed). Returns same shape as build() plus redeemersHex; throws if it can't fit. */
+  function buildCancel({ listings, utxos, changeAddr, params, tipSlot }) {
+    if ((changeAddr[0] >> 4) !== 0) throw new Error("needs a normal base wallet address (addr1q...)");
+    const stake = changeAddr.slice(29, 57), stakeHex = hex(stake);
+    for (const l of listings) if (!l.datumHex.endsWith("581c" + stakeHex + "ff")) throw new Error("a listing isn't owned by this wallet");
+    const cpb = BigInt(params.coinsPerByte), fa = BigInt(params.feeA), fb = BigInt(params.feeB), v2 = params.costModelV2;
+    if (!v2 || !v2.length) throw new Error("couldn't read the chain's Plutus cost model - try again");
+    const pm = BigInt(Math.round(params.priceMem * 1e7)), ps = BigInt(Math.round(params.priceSteps * 1e10)); // scaled
+    const pure = utxos.filter((u) => u.plain && keyAddr(u.addr) && !Object.keys(u.assets).length).sort((a, b) => (b.lovelace > a.lovelace ? 1 : -1));
+    const col = pure[0];
+    if (!col || col.lovelace < 3000000n) throw new Error("you need a UTxO with only ADA (3+ ADA) for collateral - send yourself 5 ADA, then try again");
+    const datSeen = new Map(); for (const l of listings) datSeen.set(l.datumHex, unhex(l.datumHex));
+    const witD = cat(new Uint8Array([0xd9, 0x01, 0x02, 0x9f]), ...datSeen.values(), new Uint8Array([0xff]));
+    const aux = unhex(AUX_HEX);
+    const ins = listings.map((l) => ({ ...l, script: true })).concat([{ ...col, script: false }]).sort(cmpIn);
+    const red = [];
+    ins.forEach((u, i) => { if (u.script) red.push(cat(enc([0n, BigInt(i)]), new Uint8Array([0x82, 0xd8, 0x7a, 0x80]), enc(EX))); });
+    const redeemers = cat(head(5, red.length), ...red);
+    const sdh = scriptDataHash(redeemers, witD, v2);
+    const back = {}; let tot = 0n;
+    for (const u of ins) { tot += u.lovelace; for (const [p, m] of Object.entries(u.assets)) for (const [n, q] of Object.entries(m)) addA(back, p, n, q); }
+    // split returned assets over outputs (max value size)
+    const outsAssets = []; let curr = {}, cnt = 0;
+    for (const [p, m] of Object.entries(back)) for (const [n, q] of Object.entries(m)) { if (cnt === 60) { outsAssets.push(curr); curr = {}; cnt = 0; } addA(curr, p, n, q); cnt++; }
+    if (cnt) outsAssets.push(curr);
+    const fixedOuts = [enc(output(unhex(WAYUP_FEE_ADDR_HEX), WAYUP_FEE, {}))]; let extra = WAYUP_FEE;
+    for (const as of outsAssets.slice(1)) { const ada = minAda(changeAddr, as, cpb); fixedOuts.push(enc(output(changeAddr, ada, as))); extra += ada; }
+    const lastAs = outsAssets[0] || {};
+    const nWit = new Set(ins.filter((u) => !u.script).map((u) => hex(u.addr.slice(1, 29)))).size + 1;   // + stake key
+    const exFee = (n) => (n * EX[0] * pm + 9999999n) / 10000000n + (n * EX[1] * ps + 9999999999n) / 10000000000n;
+    const refFee = REF_SCRIPT_BYTES * BigInt(params.refPerByte || 15);
+    let fee = 1000000n, body, tx;
+    const mk = (fee) => {
+      const tc = ((fee * BigInt(params.colPct || 150)) + 99n) / 100n;
+      const parts = [[0, set258(ins.map((u) => [unhex(u.txHash), BigInt(u.index)]))],
+        [1, cat(head(4, fixedOuts.length + 1), ...fixedOuts, enc(output(changeAddr, tot - extra - fee, lastAs)))],
+        [2, enc(fee)], [3, enc(BigInt(tipSlot + 7200))], [7, enc(blake2b(aux))], [8, enc(BigInt(tipSlot - 60))], [11, enc(sdh)],
+        [13, set258([[unhex(col.txHash), BigInt(col.index)]])], [14, set258([stake])],
+        [16, enc(output(col.addr, col.lovelace - tc, {}))], [17, enc(tc)], [18, set258([[unhex(WAYUP_REF[0]), BigInt(WAYUP_REF[1])]])]];
+      return cat(head(5, parts.length), ...parts.flatMap(([k, v]) => [enc(k), v]));
+    };
+    const witRest = cat(new Uint8Array([0x04]), witD, new Uint8Array([0x05]), redeemers);
+    for (let k = 0; k < 3; k++) {
+      body = mk(fee);
+      const size = BigInt(body.length + witRest.length + aux.length + nWit * 103 + 16);
+      fee = fa * size + fb + exFee(BigInt(listings.length)) + refFee + 20000n;
+    }
+    const change = tot - extra - fee;
+    if (change < minAda(changeAddr, lastAs, cpb)) throw new Error("not enough ADA for the fee");
+    body = mk(fee);
+    tx = cat(new Uint8Array([0x84]), body, cat(new Uint8Array([0xa2]), witRest), new Uint8Array([0xf5]), aux);
+    if (tx.length + nWit * 103 > Number(params.maxTxSize || 16384)) throw new Error("too big");
+    if (BigInt(listings.length) * EX[0] > 16000000n) throw new Error("too big");
+    return { txHex: hex(tx), bodyHex: hex(body), witDatumsHex: hex(witD), redeemersHex: hex(redeemers), auxHex: hex(aux), fee, extra, change };
   }
   /** WayUp shows price; the listing record pays price - max(2%, 1 ADA). */
   const payoutFor = (priceAda) => BigInt(Math.round((priceAda - Math.max(priceAda * 0.02, 1)) * 1e6));
@@ -403,7 +568,7 @@ const CG = (() => {
   const shownPrice = (payout) => { const p = Number(payout) / 1e6; return p / 0.98 * 0.02 >= 1 ? p / 0.98 : p + 1; };
   const sellerOf = (addr) => { try { const b = bech32Decode(addr).bytes; return addrString(cat(new Uint8Array([0xe1]), b.slice(29, 57))).replace(/^addr/, "stake").slice(0, 14) + "..."; } catch (e) { return "?"; } };
   return { POLICY, WAYUP_SCRIPT, datumPayout, shownPrice, sellerOf, hex, unhex, blake2b, bech32Decode, bech32Encode, addrBytes, addrString, enc, dec, parseUtxo, prepTraits, poolsOf,
-           traitsFromMetadata, listingDatum, build, assemble, payoutFor, keyAddr };
+           traitsFromMetadata, listingDatum, build, buildCancel, scriptDataHash, assemble, payoutFor, keyAddr };
 })();
 
 
@@ -504,6 +669,361 @@ document.querySelectorAll("#menu nav a").forEach((a) => a.addEventListener("clic
 loadApr();
 
 renderMFilt();
+}
+</script>
+<script>
+{
+const KOIOS = "https://spud-koios.spuds737.workers.dev";                 // runs from potato_server.py (it proxies the chain data)
+const MERGE = { WEED: "BONE" }, RETIRED = ["WEED"];       // Dec 8: WEED rug pool folded into BONE
+const T = CG.prepTraits(TRAITS), POOLS = TRAITS.pools.filter((p) => !RETIRED.includes(p));
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+let cfg = { send: ["BONE"], to: "", size: 10, price: 90, keep: [], loose: false, dumper: false, small: true, suggest: true, multi: false, extra: [], contacts: [] };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem("toolbox.sortnsend") || "{}")); } catch (e) {}
+cfg.send = cfg.send.filter((p) => POOLS.includes(p)); cfg.extra = (cfg.extra || []).map((r) => ({ pools: (r.pools || []).filter((p) => POOLS.includes(p)), to: r.to || "" })); cfg.keep = cfg.keep.filter((p) => POOLS.includes(p));
+const save = () => { try { localStorage.setItem("toolbox.sortnsend", JSON.stringify(cfg)); } catch (e) {} };
+let api = null, changeAddr = null, utxos = [], nfts = [], built = null, ver = 0, timer = null;
+
+// ---------- wallet
+function listWallets() {
+  const c = window.cardano || {}, names = Object.keys(c).filter((k) => c[k] && typeof c[k].enable === "function");
+  $("wallets").innerHTML = names.length ? names.map((n) => `<button class="go" style="width:auto" data-w="${esc(n)}">${esc(c[n].name || n)}</button>`).join("")
+    : `<span class="mute">No wallet found. Open this page in your wallet app's browser (VESPR, Eternl) or a browser with a wallet extension.</span>`;
+}
+setTimeout(listWallets, 500); setTimeout(listWallets, 2000);
+$("wallets").addEventListener("click", async (e) => {
+  const n = e.target.closest("[data-w]")?.dataset.w; if (!n) return;
+  try {
+    $("who").textContent = "Connecting...";
+    api = await window.cardano[n].enable();
+    if ((await api.getNetworkId()) !== 1) throw new Error("switch the wallet to mainnet");
+    changeAddr = CG.unhex(await api.getChangeAddress());
+    const a = CG.addrString(changeAddr);
+    $("who").textContent = `Connected ${a.slice(0, 12)}...${a.slice(-6)} - reading your Cash Grabs...`;
+    await load();
+  } catch (err) { $("who").innerHTML = `<span class="bad">Couldn't connect:</span> ${esc(err.info || err.message || err)}`; }
+});
+
+async function load() {
+  utxos = ((await api.getUtxos()) || []).map(CG.parseUtxo);
+  const names = [...new Set(utxos.filter((u) => u.plain).flatMap((u) => Object.keys(u.assets[CG.POLICY] || {})))];
+  const traits = {};
+  for (let i = 0; i < names.length; i += 10) {
+    const r = await fetch(KOIOS + "/asset_info", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ _asset_list: names.slice(i, i + 10).map((x) => [CG.POLICY, x]) }) });
+    if (!r.ok) throw new Error("chain data answered " + r.status);
+    for (const a of await r.json()) traits[a.asset_name] = CG.traitsFromMetadata(a.minting_tx_metadata, a.asset_name);
+  }
+  nfts = names.map((h) => {
+    const nm = new TextDecoder().decode(CG.unhex(h)), m = nm.match(/(\d+)\s*$/), serial = m ? +m[1] : 0, tr = traits[h] || {};
+    const r = CG.poolsOf(tr, T, serial), ps = new Set();
+    for (const p of r.pools) ps.add(MERGE[p] || p);
+    const unsure = r.unsure.map((p) => MERGE[p] || p);
+    return { hex: h, serial, pools: [...ps].filter((p) => !RETIRED.includes(p)), unsure, noTraits: !Object.keys(tr).length, newTrait: r.unknown.length > 0 };
+  }).sort((a, b) => a.serial - b.serial);
+  $("who").innerHTML = `<span class="ok">Connected</span> - ${nfts.length} Cash Grab${nfts.length === 1 ? "" : "s"} in this wallet`;
+  for (const id of ["c2", "c3", "c4"]) $(id).classList.remove("off");
+  loadListings().catch(() => {});
+  render();
+}
+
+// ---------- settings
+function chips(id, sel) { $(id).innerHTML = POOLS.map((p) => `<button class="chip${sel.includes(p) ? " on" : ""}" data-p="${p}">${p}</button>`).join(""); }
+function togglePool(r, p) {                  // a pool goes to one wallet only
+  const on = !r.pools.includes(p);
+  for (const o of routes()) o.pools.splice(0, o.pools.length, ...o.pools.filter((x) => x !== p));
+  if (on) r.pools.push(p);
+  save(); render();
+}
+$("sendPools").onclick = (e) => { const p = e.target.closest("[data-p]")?.dataset.p; if (p) togglePool({ get pools() { return cfg.send; } }, p); };
+const R_AT = (i) => (i === 0 ? { get pools() { return cfg.send; }, get to() { return cfg.to; }, set to(v) { cfg.to = v; } } : cfg.extra[i - 1]);
+function drawRoutes() {
+  const rs = routes();
+  $("routes").innerHTML = rs.map((r, i) => `<div class="route"><div class="hd"><b>Wallet ${i + 1}</b>${i ? `<button class="mini" data-del="${i}" aria-label="Remove wallet ${i + 1}">Remove</button>` : ""}</div>
+    <div class="chips" data-chips="${i}"></div>
+    ${cfg.contacts.length ? `<div class="saved"><span class="mute">Saved:</span>${cfg.contacts.map((c, k) => `<span class="ct"><button class="mini" data-use="${i}:${k}" title="${esc(c.to)}">${esc(c.name)}</button><button class="x" data-forget="${k}" aria-label="Forget ${esc(c.name)}">&times;</button></span>`).join("")}</div>` : ""}
+    <div class="row" style="flex-wrap:nowrap"><input class="addr" data-to="${i}" placeholder="addr1q... or $handle" spellcheck="false" autocomplete="off" value="${esc(r.to)}"><button class="mini" data-save="${i}" title="Save to contacts">&#9734; Save</button></div>
+    <div class="row hide" data-namebox="${i}" style="margin-top:6px;flex-wrap:nowrap"><input data-name="${i}" placeholder="Name, e.g. BONE staker" style="flex:1"><button class="mini on" data-ok="${i}">Save</button></div>
+    <div class="mute" data-note="${i}"></div></div>`).join("");
+  $("flip").classList.toggle("over", cfg.multi);
+  $("to").value = cfg.to;
+}
+function flip(on) { cfg.multi = on; if (on && !cfg.extra.length) cfg.extra.push({ pools: [], to: "" }); save(); drawRoutes(); render(); }
+$("multiBtn").onclick = () => flip(true);
+$("oneBtn").onclick = () => flip(false);
+$("addRoute").onclick = () => { cfg.extra.push({ pools: [], to: "" }); save(); drawRoutes(); render(); };
+function remember(to, pools, name) {        // contacts live in this browser only
+  if (toOk(to) !== "ok") return false;
+  const c = cfg.contacts.find((x) => x.to === to);
+  if (c) { c.pools = pools.slice(); if (name) c.name = name; }
+  else cfg.contacts.push({ name: name || (pools.length ? pools.join("/") : "Wallet") + " ..." + to.slice(-4), to, pools: pools.slice() });
+  save(); return true;
+}
+$("routes").addEventListener("click", (e) => {
+  const u = e.target.closest("[data-use]");
+  if (u) { const [i, k] = u.dataset.use.split(":").map(Number), c = cfg.contacts[k], r = R_AT(i);
+    r.to = c.to; for (const p of c.pools) if (!r.pools.includes(p)) togglePool(r, p); save(); drawRoutes(); render(); return; }
+  const f = e.target.closest("[data-forget]"); if (f) { cfg.contacts.splice(+f.dataset.forget, 1); save(); drawRoutes(); render(); return; }
+  const sv = e.target.closest("[data-save]");
+  if (sv) { const i = sv.dataset.save; if (toOk(R_AT(+i).to) !== "ok") { document.querySelector(`[data-note="${i}"]`).innerHTML = '<span class="bad">Add a valid address first.</span>'; return; }
+    const box = document.querySelector(`[data-namebox="${i}"]`); box.classList.remove("hide"); const inp = box.querySelector("input"); inp.value = cfg.contacts.find((c) => c.to === R_AT(+i).to)?.name || ""; inp.focus(); return; }
+  const okb = e.target.closest("[data-ok]");
+  if (okb) { const i = +okb.dataset.ok, r = R_AT(i); remember(r.to, r.pools, document.querySelector(`[data-name="${i}"]`).value.trim()); drawRoutes(); render(); return; }
+  const d = e.target.closest("[data-del]"); if (d) { cfg.extra.splice(+d.dataset.del - 1, 1); if (!cfg.extra.length) cfg.multi = false; save(); drawRoutes(); render(); return; }
+  const c = e.target.closest("[data-p]"), box = e.target.closest("[data-chips]"); if (c && box) togglePool(R_AT(+box.dataset.chips), c.dataset.p);
+});
+$("routes").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.name != null) document.querySelector(`[data-ok="${e.target.dataset.name}"]`).click(); });
+$("routes").addEventListener("input", (e) => { const i = e.target.dataset.to; if (i != null) { R_AT(+i).to = e.target.value.trim(); save(); render(); } });
+$("keepPools").onclick = (e) => { const p = e.target.closest("[data-p]")?.dataset.p; if (!p) return; cfg.keep = cfg.keep.includes(p) ? cfg.keep.filter((x) => x !== p) : cfg.keep.concat(p); save(); render(); };
+$("suggest").checked = cfg.suggest; $("suggest").onchange = () => { cfg.suggest = $("suggest").checked; save(); render(); };
+$("small").checked = cfg.small; $("small").onchange = () => { cfg.small = $("small").checked; save(); render(); };
+$("dumper").checked = cfg.dumper; $("dumper").onchange = () => { cfg.dumper = $("dumper").checked; save(); render(); };
+$("loose").checked = cfg.loose; $("loose").onchange = () => { cfg.loose = $("loose").checked; save(); render(); };
+$("to").value = cfg.to; $("size").value = cfg.size; $("price").value = cfg.price;
+$("to").oninput = () => { cfg.to = $("to").value.trim(); save(); render(); };
+$("size").onchange = () => { cfg.size = Math.min(30, Math.max(1, Math.round(+$("size").value || 10))); $("size").value = cfg.size; save(); render(); };
+$("price").onchange = () => { cfg.price = Math.max(2, +$("price").value || 90); $("price").value = cfg.price; save(); render(); };
+$("price").oninput = () => { const v = +$("price").value; if (v >= 2) { cfg.price = v; save(); render(); } };
+$("size").oninput = () => { const v = Math.round(+$("size").value); if (v >= 1 && v <= 30) { cfg.size = v; save(); render(); } };
+
+const routes = () => [{ pools: cfg.send, to: cfg.to }].concat(cfg.multi ? cfg.extra : []);
+// ---------- $handle support: "$spud" -> the wallet that holds that ADA Handle right now
+const HANDLE_POLICY = "f0ff48bbb7bbe9d59a40f1ce90e9e9d0ff5002ec48f232b49ca0fb9a", handles = {};
+const handleName = (raw) => (raw && raw.startsWith("$") ? raw.slice(1).toLowerCase() : null);
+const addrOf = (raw) => { const h = handleName(raw); return h === null ? raw : (handles[h] && handles[h].addr) || ""; };
+async function lookupHandle(h) {
+  handles[h] = { pending: true };
+  try {
+    const hex = CG.hex(new TextEncoder().encode(h));
+    let addr = "";
+    for (const name of ["000de140" + hex, hex]) {           // CIP-68 handles first, then the original kind
+      const r = await fetch(`${KOIOS}/asset_addresses?_asset_policy=${HANDLE_POLICY}&_asset_name=${name}`);
+      if (!r.ok) throw new Error("lookup failed (" + r.status + ")");
+      const a = (await r.json()).find((x) => +x.quantity > 0); if (a) { addr = a.payment_address; break; }
+    }
+    handles[h] = addr ? { addr } : { err: "No ADA Handle called $" + h + "." };
+  } catch (e) { handles[h] = { err: "Couldn't look up $" + h + " - " + e.message }; }
+  render();
+}
+function toOk(raw = cfg.to) {
+  if (!raw) return "";
+  const h = handleName(raw);
+  if (h !== null) {
+    if (!/^[a-z0-9_.\-@]{1,30}$/.test(h)) return "That doesn't look like an ADA Handle.";
+    if (!handles[h]) { lookupHandle(h); return "lookup"; }
+    if (handles[h].pending) return "lookup";
+    if (handles[h].err) return handles[h].err;
+  }
+  const to = addrOf(raw);
+  try { const ab = CG.addrBytes(to); if (!CG.keyAddr(ab)) return h !== null ? "$" + h + " is held by a contract (listed?), not a wallet." : "That isn't a normal wallet address (addr1q... / addr1v...)."; if (changeAddr && CG.hex(ab) === CG.hex(changeAddr)) return "That's this wallet - pick another one."; return "ok"; }
+  catch (e) { return "That doesn't look like a Cardano address."; }
+}
+
+// ---------- mode (#both / #send / #dump)
+let mode = "both";
+const SUB = { both: "Send one pool's Cash Grabs to another wallet and list the rest as WayUp bundles, in <b>one transaction you sign once</b>.",
+  send: "Send every Cash Grab from the pools you pick to another wallet, in <b>one transaction</b>.",
+  dump: "List your Cash Grabs as WayUp bundles of <b>one pool each</b>, all in <b>one transaction</b>." };
+function setMode() {
+  const m = ({ "#sort-n-send": "send", "#pool-dumper": "dump", "#both": "both" })[location.hash]; if (m) mode = m;
+  $("ttl").firstChild.textContent = { both: "Sort n Send + Pool Dumper ", send: "Sort n Send ", dump: "Pool Dumper " }[mode];
+  $("sub").innerHTML = SUB[mode];
+  for (const a of $("modes").children) a.classList.toggle("on", a.getAttribute("href") === ({ send: "#sort-n-send", dump: "#pool-dumper", both: "#both" })[mode]);
+  $("c2").classList.toggle("hide", mode === "dump"); $("c3").classList.toggle("hide", mode === "send"); $("dumpRow").classList.toggle("hide", mode === "dump");
+  $("n2").textContent = $("n2b").textContent = 2; $("n3").textContent = mode === "dump" ? 2 : 3; $("n4").textContent = mode === "both" ? 4 : 3;
+  render();
+}
+window.addEventListener("hashchange", setMode);
+
+// ---------- plan
+function plan() {
+  const ok = toOk() === "ok";
+  const rts = mode === "dump" ? [] : routes().filter((r) => r.pools.length);
+  const sendPools = rts.flatMap((r) => r.pools), dumper = mode === "dump" || cfg.dumper, bundling = mode !== "send";
+  const send = [], keep = [], check = [], cand = [], waiting = [];
+  const sendTo = rts.map((r) => ({ to: r.to, pools: r.pools, ok: toOk(r.to) === "ok", items: [] }));
+  for (const n of nfts) {
+    if (n.noTraits || (n.newTrait && !cfg.loose) || n.unsure.some((p) => sendPools.includes(p) || cfg.keep.includes(p))) check.push(n);
+    else if (sendPools.length && n.pools.some((p) => sendPools.includes(p))) {
+      const r = sendTo.find((x) => n.pools.some((p) => x.pools.includes(p)));
+      if (r.ok) { r.items.push(n); send.push(n); } else { keep.push(n); waiting.push(r); }
+    }
+    else if (n.pools.some((p) => cfg.keep.includes(p))) keep.push(n);
+    else cand.push(n);
+  }
+  const bundles = [], labels = [], prices = [];
+  let left;
+  if (!bundling) left = cand;
+  else if (dumper) {      // exact size: full single-pool bundles, biggest pool first
+    let rest = cand.slice();
+    for (;;) {
+      const by = {};
+      for (const n of rest) for (const p of n.pools) (by[p] = by[p] || []).push(n);
+      const best = Object.entries(by).filter(([, a]) => a.length >= cfg.size).sort((a, b) => b[1].length - a[1].length)[0];
+      if (!best) break;
+      const pick = best[1].sort((a, b) => a.pools.length - b.pools.length || a.serial - b.serial).slice(0, cfg.size);
+      bundles.push(pick.sort((a, b) => a.serial - b.serial)); labels.push(best[0]); prices.push(cfg.price);
+      rest = rest.filter((n) => !pick.includes(n));
+    }
+    left = rest;
+  } else {
+    for (let i = 0; i + cfg.size <= cand.length; i += cfg.size) { bundles.push(cand.slice(i, i + cfg.size)); labels.push(""); prices.push(cfg.price); }
+    left = cand.slice(bundles.length * cfg.size);
+  }
+  const small = [];                     // leftovers -> smaller bundles at the same price per Cash Grab
+  if (bundling && cfg.small && left.length) {
+    const per = cfg.price / cfg.size, priceOf = (k) => Math.max(5, Math.round(per * k));
+    // leftovers: keep each pool together; groups too small to list alone are combined with others.
+    // Never leave a tiny bundle if a bigger one is possible: 7 QCPOL + 2 HOSKY -> 5 QCPOL + 4 mixed; 6 FARM + 1 SALT -> one bundle of 7.
+    const MIN = Math.max(2, Math.ceil(cfg.size * 0.4));
+    let rest = left.slice(); const groups = [];
+    while (rest.length) {
+      const by = {};
+      for (const n of rest) for (const p of (dumper && n.pools.length ? n.pools : ["~"])) (by[p] = by[p] || []).push(n);
+      const g = Object.entries(by).sort((x, y) => y[1].length - x[1].length || (x[0] === "~") - (y[0] === "~"))[0][1]
+        .sort((x, y) => x.pools.length - y.pools.length || x.serial - y.serial);
+      groups.push(g); rest = rest.filter((n) => !g.includes(n));
+    }
+    if (dumper && !cfg.suggest) for (const g of groups) for (let i = 0; i < g.length; i += cfg.size) small.push({ items: g.slice(i, i + cfg.size).sort((x, y) => x.serial - y.serial), label: g[0].pools.length ? g[0].pools.filter((p) => g.every((n) => n.pools.includes(p)))[0] || "mixed" : "mixed", price: priceOf(Math.min(cfg.size, g.length - i)) });
+    else {
+    const out = groups.filter((g) => g.length >= MIN);
+    let strays = groups.filter((g) => g.length < MIN).flat();
+    if (strays.length >= MIN) {                              // enough strays for their own mixed bundle(s), split evenly
+      const k = Math.ceil(strays.length / cfg.size);
+      for (let j = 0, i = 0; j < k; j++) out.push(strays.slice(i, i += Math.floor(strays.length / k) + (j < strays.length % k ? 1 : 0)));
+    } else if (strays.length) {
+      const B = out.sort((x, y) => x.length - y.length).pop();  // fold into the largest leftover bundle
+      if (!B) out.push(strays);
+      else {
+        const all = B.concat(strays);
+        if (all.length <= cfg.size && Math.floor(all.length / 2) >= MIN) { const h = Math.ceil(all.length / 2); out.push(all.slice(0, h), all.slice(h)); }
+        else if (all.length <= cfg.size) out.push(all);
+        else out.push(B, strays);
+      }
+    }
+    for (const it of out.sort((x, y) => y.length - x.length)) {
+      const common = dumper ? it[0].pools.filter((p) => it.every((n) => n.pools.includes(p))) : [];
+      small.push({ items: it.slice().sort((x, y) => x.serial - y.serial), label: common[0] || (it.length === 1 ? "single" : "mixed"), price: priceOf(it.length) });
+    }
+    }
+    left = [];
+  }
+  return { send, sendTo: sendTo.filter((r) => r.items.length), waiting: [...new Set(waiting)], bundles, labels, prices, small, keep: keep.concat(left), check, left: bundling ? left : [], ok, dumper };
+}
+const ids = (arr) => arr.map((n) => "#" + n.serial + (n.pools.length ? " " + n.pools.join("/") : "")).join(", ");
+
+const short = (a) => a.slice(0, 10) + "..." + a.slice(-6);
+function noteFor(raw) {
+  const t = toOk(raw);
+  if (t === "lookup") return `Looking up ${esc(raw)}...`;
+  if (t && t !== "ok") return `<span class="bad">${esc(t)}</span>`;
+  return t === "ok" && handleName(raw) !== null ? `<span class="ok">${esc(raw)}</span> &rarr; ${esc(short(addrOf(raw)))}` : "";
+}
+function render() {
+  chips("sendPools", cfg.send); chips("keepPools", cfg.keep);
+  $("toNote").innerHTML = noteFor(cfg.to);
+  if (cfg.multi) routes().forEach((r, i) => {
+    const box = document.querySelector(`[data-chips="${i}"]`); if (!box) return;
+    box.innerHTML = POOLS.map((p) => `<button class="chip${r.pools.includes(p) ? " on" : ""}" data-p="${p}">${p}</button>`).join("");
+    const dup = r.to && routes().filter((o) => addrOf(o.to) === addrOf(r.to)).length > 1;
+    document.querySelector(`[data-note="${i}"]`).innerHTML = toOk(r.to) !== "ok" || !dup ? noteFor(r.to) : dup ? `<span class="bad">Same address as another wallet - fine, but you could just add the pools there.</span>` : "";
+  });
+  const pay = Number(CG.payoutFor(cfg.price)) / 1e6;
+  $("priceNote").textContent = `WayUp shows ${cfg.price} ADA; you receive ${pay.toFixed(2)} ADA per bundle sold.`;
+  if (!api) return;
+  const nNew = nfts.filter((n) => n.newTrait).length; $("looseN").textContent = nNew ? `(${nNew} in this wallet - newer or rare, may be worth more single)` : "(none in this wallet)";
+  const dOn = mode === "dump" || cfg.dumper, sug = dOn && cfg.suggest;
+  $("suggestRow").classList.toggle("hide", !dOn); 
+
+  const p = plan(); built = null; $("sign").disabled = true; $("msg").textContent = "";
+  const lines = [];
+  for (const r of p.sendTo) lines.push(`<div class="line send"><span class="ic">&#10148;</span><div>Send ${esc(r.pools.join("/"))} to <b>${handleName(r.to) !== null ? esc(r.to) + "</b> <span class=\"mute\">(" + esc(short(addrOf(r.to))) + ")</span><b>" : esc(short(r.to))}</b><details><summary>which ones</summary><div class="ids">${esc(ids(r.items))}</div></details></div><b>${r.items.length}</b></div>`);
+  for (const r of p.waiting) lines.push(`<div class="line"><span class="ic">&#9888;</span><div class="mute">Add a valid address in step 2 to send ${esc(r.pools.join("/"))}</div><b></b></div>`);
+  if (p.bundles.length) {
+    const groups = {}; p.bundles.forEach((b, i) => { const key = `${b.length}x ${p.labels[i] || "mixed"} at ${p.prices[i]} ADA`; groups[key] = (groups[key] || 0) + 1; });
+    const sumTxt = p.dumper ? Object.entries(groups).map(([k, c]) => (c > 1 ? c + " bundles of " : "") + k).join(", ") : "";
+    lines.push(`<div class="line list"><span class="ic">&#128230;</span><div>List <b>${p.bundles.length}</b> ${p.dumper ? "pool " : ""}bundle${p.bundles.length > 1 ? "s" : ""}${p.dumper ? "" : ` of ${cfg.size} at ${cfg.price} ADA`}${sumTxt ? `<div class="mute">${esc(sumTxt)}</div>` : ""}<details><summary>which ones</summary><div class="ids">${p.bundles.map((b, i) => `Bundle ${i + 1}${p.labels[i] ? " (" + p.labels[i] + ", " + p.prices[i] + " ADA)" : ""}: ${esc(ids(b))}`).join("<br>")}</div></details></div><b>${p.bundles.reduce((t, b) => t + b.length, 0)}</b></div>`);
+  }
+  if (p.small.length) lines.push(`<div class="line list"><span class="ic">&#128230;</span><div>Plus <b>${p.small.length}</b> smaller listing${p.small.length > 1 ? "s" : ""}<div class="mute">${p.small.map((b) => `${b.items.length}x ${esc(b.label)} at ${b.price} ADA`).join(", ")}</div><details><summary>which ones</summary><div class="ids">${p.small.map((b) => `${b.items.length}x ${esc(b.label)} (${b.price} ADA, you get ${(Number(CG.payoutFor(b.price)) / 1e6).toFixed(2)}): ${esc(ids(b.items))}`).join("<br>")}</div></details></div><b>${p.small.reduce((t, b) => t + b.items.length, 0)}</b></div>`);
+  if (p.keep.length) lines.push(`<div class="line"><span class="ic">&#127968;</span><div>Stay in this wallet${p.left.length ? ` (${p.left.length} not enough for another ${p.dumper ? "full pool " : ""}bundle)` : ""}<details><summary>which ones</summary><div class="ids">${esc(ids(p.keep))}</div></details></div><b>${p.keep.length}</b></div>`);
+  if (p.check.length) lines.push(`<div class="line"><span class="ic">&#128270;</span><div>Unrecognised trait - left alone (check on hosky.io)<details><summary>which ones</summary><div class="ids">${esc(ids(p.check))}</div></details></div><b>${p.check.length}</b></div>`);
+  if (!nfts.length) lines.push(`<p class="mute">No Cash Grabs in this wallet. Listed ones sit in WayUp's contract and don't show here.</p>`);
+  $("sum").innerHTML = lines.join("");
+  if (!p.send.length && !p.bundles.length && !p.small.length) return;
+  const my = ++ver;                          // only the newest settings get built (typing changes them fast)
+  clearTimeout(timer);
+  timer = setTimeout(() => prepare(p, my).catch((e) => { if (my === ver) $("msg").innerHTML = `<span class="bad">Can't build it:</span> ${esc(e.message || e)}`; }), 350);
+}
+
+// ---------- unlist all (cancel this wallet's WayUp listings)
+let myListings = [];
+async function kpost(ep, body) { const r = await fetch(KOIOS + "/" + ep, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error("chain data answered " + r.status); return r.json(); }
+async function loadListings() {
+  const stake = changeAddr.slice(29, 57); if ((changeAddr[0] >> 4) !== 0) return;
+  const contract = CG.addrString(new Uint8Array([0x11, ...CG.unhex(CG.WAYUP_SCRIPT), ...stake]));
+  const us = (await kpost("address_utxos", { _addresses: [contract], _extended: true })).filter((u) => u.datum_hash);
+  const ds = us.length ? await kpost("datum_info", { _datum_hashes: [...new Set(us.map((u) => u.datum_hash))] }) : [];
+  const byH = Object.fromEntries(ds.filter((d) => d.bytes).map((d) => [d.datum_hash, d.bytes]));
+  const own = "581c" + CG.hex(stake) + "ff";
+  myListings = us.filter((u) => byH[u.datum_hash] && byH[u.datum_hash].endsWith(own)).map((u) => {
+    const assets = {}; for (const a of u.asset_list || []) (assets[a.policy_id] = assets[a.policy_id] || {})[a.asset_name] = BigInt(a.quantity);
+    return { txHash: u.tx_hash, index: u.tx_index, lovelace: BigInt(u.value), assets, datumHex: byH[u.datum_hash] };
+  });
+  const nft = myListings.reduce((t, l) => t + Object.values(l.assets).reduce((a, m) => a + Object.keys(m).length, 0), 0);
+  $("listed").classList.toggle("hide", !myListings.length);
+  $("listedTxt").textContent = `${myListings.length} listing${myListings.length === 1 ? "" : "s"} on WayUp (${nft} NFT${nft === 1 ? "" : "s"})`;
+}
+$("unlist").onclick = async () => {
+  const m = $("unlistMsg"); $("unlist").disabled = true;
+  try {
+    m.textContent = "Building...";
+    const c = await (await fetch(KOIOS + "/cli_protocol_params")).json();
+    const pr = { feeA: c.txFeePerByte, feeB: c.txFeeFixed, coinsPerByte: c.utxoCostPerByte, maxTxSize: c.maxTxSize, costModelV2: c.costModels.PlutusV2,
+      priceMem: c.executionUnitPrices.priceMemory, priceSteps: c.executionUnitPrices.priceSteps, refPerByte: c.minFeeRefScriptCostPerByte, colPct: c.collateralPercentage };
+    const tip = Number((await (await fetch(KOIOS + "/tip")).json())[0].abs_slot);
+    let n = myListings.length, b = null;
+    while (n > 0 && !b) { try { b = CG.buildCancel({ listings: myListings.slice(0, n), utxos, changeAddr, params: pr, tipSlot: tip }); } catch (e) { if (e.message !== "too big") throw e; n = Math.floor(n * 0.8); } }
+    if (!b) throw new Error("couldn't fit a listing in one transaction");
+    m.textContent = "Checking it against WayUp's contract...";
+    const ev = await kpost("ogmios", { jsonrpc: "2.0", method: "evaluateTransaction", params: { transaction: { cbor: b.txHex } } });
+    if (!ev.result) throw new Error("WayUp's contract would reject this, so nothing was sent. " + JSON.stringify(ev.error || ev).slice(0, 160));
+    m.textContent = `Unlisting ${n} listing${n === 1 ? "" : "s"} - network fee ${(Number(b.fee) / 1e6).toFixed(2)} ADA + 1 ADA WayUp fee. Approve in your wallet...`;
+    const w = await api.signTx(b.txHex, true);
+    const id = await api.submitTx(CG.assemble(b, w));
+    m.innerHTML = `<span class="ok">Unlisted ${n}.</span> <a href="https://cardanoscan.io/transaction/${esc(id)}" target="_blank" rel="noopener">${esc(id.slice(0, 16))}...</a>${n < myListings.length ? `\n${myListings.length - n} left - press Unlist all again in a minute.` : ""}\nThey're back in your wallet in a minute or two; reconnect to see them.`;
+    myListings = myListings.slice(n); $("listedTxt").textContent = myListings.length ? `${myListings.length} still listed` : "All unlisted";
+  } catch (e) { m.innerHTML = `<span class="bad">Stopped:</span> ${esc(e.info || e.message || JSON.stringify(e))}`; }
+  $("unlist").disabled = !myListings.length;
+};
+
+async function prepare(p, my) {
+  const pr = { feeA: 44, feeB: 155381, coinsPerByte: 4310, maxTxSize: 16384 };
+  try { const c = await (await fetch(KOIOS + "/cli_protocol_params")).json(); Object.assign(pr, { feeA: c.txFeePerByte, feeB: c.txFeeFixed, coinsPerByte: c.utxoCostPerByte, maxTxSize: c.maxTxSize }); } catch (e) {}
+  const tip = Number((await (await fetch(KOIOS + "/tip")).json())[0].abs_slot);
+  const sends = {};
+  for (const r of p.sendTo) { const a = addrOf(r.to); sends[a] = (sends[a] || []).concat(r.items.map((n) => n.hex)); }
+  const b = CG.build({ utxos, sends, bundles: p.bundles.map((b, i) => ({ names: b.map((n) => n.hex), payout: CG.payoutFor(p.prices[i]) })).concat(p.small.map((b) => ({ names: b.items.map((n) => n.hex), payout: CG.payoutFor(b.price) }))), payout: CG.payoutFor(cfg.price), changeAddr, params: pr, tipSlot: tip });
+  if (my !== ver) return;
+  built = b;
+  const ada = (x) => (Number(x) / 1e6).toFixed(2);
+  $("sum").insertAdjacentHTML("beforeend", `<div class="cost"><span>ADA that travels with the NFTs${p.bundles.length || p.small.length ? " + 1 ADA WayUp fee per listing" : ""}</span><b>${ada(built.extra)}</b></div>
+    <div class="cost"><span>Network fee</span><b>${ada(built.fee)}</b></div>`);
+  $("sign").disabled = false;
+}
+
+$("sign").onclick = async () => {
+  if (!built) return;
+  $("sign").disabled = true; $("msg").textContent = "Check the details in your wallet, then approve...";
+  try {
+    const w = await api.signTx(built.txHex, true);
+    const id = await api.submitTx(CG.assemble(built, w));
+    if (cfg.multi) { for (const r of routes()) if (r.pools.length) remember(r.to, r.pools); drawRoutes(); }
+    $("msg").innerHTML = `<span class="ok">Done.</span> Transaction <a href="https://cardanoscan.io/transaction/${esc(id)}" target="_blank" rel="noopener">${esc(id.slice(0, 16))}...</a>\nListings appear on WayUp in a minute or two. Reconnect to see what's left.`;
+    built = null;
+  } catch (e) { $("msg").innerHTML = `<span class="bad">Stopped:</span> ${esc(e.info || e.message || JSON.stringify(e))}`; $("sign").disabled = false; }
+};
+drawRoutes();
+setMode();
 }
 </script>
 </body>
