@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spud's Toolbox</title>
-<meta name="description" content="Spud's Toolbox scans WayUp for HOSKY C(ash grab) NFTs that match your delegated rug pool, singles and bundles, best price per match first. Unofficial community tool.">
+<meta name="description" content="Spud's Toolbox: find and buy HOSKY Cash Grab NFTs that match your rug pool, send or bundle-list your own, and unlist in one transaction. Unofficial community tool.">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: cheerful, plain, quick to use
@@ -54,22 +54,22 @@ button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,s
 
 <style>
 .menu{position:fixed;top:12px;right:12px;z-index:5}
-html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#both{scroll-margin-top:72px}
+html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#both,#pool-sweeper{scroll-margin-top:72px}
 .soon{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#fff;background:var(--spudd);border-radius:999px;padding:2px 8px;vertical-align:middle}
 .menu summary{list-style:none;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:700;min-height:44px;box-shadow:0 6px 18px #0002}
 .menu summary::-webkit-details-marker{display:none}
 .menu nav{position:absolute;right:0;margin-top:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #0003;min-width:210px;overflow:hidden}
 .menu nav a{display:block;padding:12px 16px;color:var(--ink);text-decoration:none;font-weight:600}
+.menu nav hr{border:0;border-top:3px solid var(--ink);margin:4px 0}
 .menu nav a:hover,.menu nav a:focus-visible{background:light-dark(#f3e8d4,#2a2533)}
 </style>
 <details class="menu" id="menu"><summary>Menu &#9662;</summary>
-  <nav><a href="#find">Find listed cash grabs</a><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a><a href="#semi-useless-data">semi useless data</a></nav>
+  <nav><a href="#find">Find matching cash grabs</a><hr><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a><a href="#semi-useless-data">semi useless data</a></nav>
 </details>
 <div class="wrap">
 <header class="hero">
   <h1>Spud's Toolbox</h1>
-  <p>Scan WayUp for HOSKY C(ash grab) NFTs that match your delegated rug pool. Pick your pool, set a price, and see the best deals first, singles and bundles.</p>
-  <p class="mute" style="color:inherit;opacity:.8">Unofficial community tool, not made by HOSKY or WayUp. Read-only: no wallet needed. Pool matches come from each NFT's on-chain traits, using rules learned from hosky.io.</p>
+  <p>Tools for HOSKY Cash Grab NFTs: find and buy the ones that match your rug pool, send your own to other wallets, and list or unlist WayUp bundles, each in one transaction (unofficial community tool).</p>
 </header>
 
 
@@ -91,8 +91,18 @@ progress{width:100%;height:10px}
   <p class="mute" style="margin:0">Bundles have no price limit. They're ranked by price per matching NFT (bundle price ÷ matching NFTs inside).</p>
   <p class="step">3. Show <select id="mkind"><option value="">singles and bundles</option><option value="1">singles only</option><option value="b">bundles only</option></select>
     &nbsp;bundles with at least <input id="mmin" type="number" min="1" value="1" style="width:70px"> matching</p>
-  <div class="row" style="margin-top:14px"><button class="go" id="mscan">Scan WayUp</button><span class="mute" id="mstat"></span></div>
+  <div class="row" style="margin-top:14px"><button class="go" id="mscan">Scan WayUp</button><button class="go" id="msweep" disabled title="Scan first">Sweep</button><span class="mute" id="mstat"></span></div>
   <progress id="mprog" value="0" max="1" hidden></progress>
+  <div id="sweeper"><div id="swPanel" hidden style="margin-top:14px;border-top:1px dashed var(--line);padding-top:12px">
+    <div class="row" id="swWallets"></div>
+    <p class="mute" id="swWho" style="margin:6px 0 8px"></p>
+    <label for="swN" style="font-weight:600">How many to sweep: <b id="swNv">1</b></label>
+    <input type="range" id="swN" min="1" max="1" value="1" style="width:100%;min-height:32px;padding:0;accent-color:var(--tag)">
+    <p id="swInfo" style="margin:4px 0 8px"></p>
+    <label class="row sw" id="swMixRow" hidden style="gap:10px;margin:6px 0 10px"><input type="checkbox" id="swMix" role="switch"> <span><b>Include mixed bundles?</b> <span class="mute" id="swMixNote"></span></span></label>
+    <button class="go" id="swGo" disabled style="width:100%">Buy (1 transaction)</button>
+    <div id="swMsg" role="status" style="white-space:pre-wrap;font-size:14px;margin-top:10px"></div>
+  </div></div>
 </section>
 
 
@@ -101,6 +111,8 @@ progress{width:100%;height:10px}
 #msum{font-weight:700;color:light-dark(#10324a,#f6eede);text-shadow:0 1px 0 light-dark(#fff8,#0006)}
 .lst{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;box-shadow:0 6px 18px #0002}
 .lst .pr{font-weight:800;font-stretch:112%;font-size:22px;text-align:right;white-space:nowrap}.lst .pr span{display:block;font-size:13px;font-weight:400;color:var(--mute);font-stretch:100%}
+.lst.pick{outline:3px solid var(--tag);outline-offset:-1px;background:light-dark(#eaf7ef,#1d2b24)}
+.lst.pick .pr::before{content:"in sweep \2713";display:block;font-size:12px;font-weight:700;color:var(--tag);font-stretch:100%}
 .lst .m{grid-column:1/-1;color:var(--mute);font-size:13px}.lst .items{color:var(--mute);font-size:14px}
 @media(max-width:520px){.lst{grid-template-columns:1fr}.lst .pr{text-align:left}}
 </style>
@@ -112,49 +124,49 @@ progress{width:100%;height:10px}
 
 <section id="both" aria-label="Sort n Send and Pool Dumper"><span class="toolanchor" id="sort-n-send"></span><span class="toolanchor" id="pool-dumper"></span>
 <style>
-#tools .badge{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--spudd);border-radius:999px;padding:2px 10px;vertical-align:middle}
-#tools .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 8px 24px #0002}
-#tools .card.off{opacity:.45;pointer-events:none}
-#tools .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--card);font-weight:800;font-size:14px;margin-right:8px}
-#tools .go{background:var(--ink);color:var(--card);border-color:var(--ink);width:100%;font-size:17px}
-#tools .go:disabled{opacity:.4;cursor:default}
-#tools .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#tools .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-#tools .chip{min-height:38px;padding:4px 12px;border-radius:999px;font-size:15px}#tools .chip.on{background:var(--tag);color:#fff;border-color:var(--tag)}
-#tools label.f{display:block;font-weight:600;margin:10px 0 4px}
-#tools input.addr{width:100%;font-family:ui-monospace,monospace;font-size:13px}
-#tools .sum{display:grid;gap:8px;margin:6px 0 12px}
-#tools .line{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-#tools .line b{font-size:22px;font-stretch:112%}#tools .line .ic{font-size:20px}
-#tools .line.send{border-color:var(--tag)}#tools .line.list{border-color:var(--spudd)}
-#tools details{margin-top:6px}#tools summary{cursor:pointer;color:var(--mute);font-size:14px}
-#tools .ids{font-size:13px;color:var(--mute);word-break:break-word}
-#tools .cost{display:flex;justify-content:space-between;font-size:15px;border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
-#tools #msg{white-space:pre-wrap;font-size:14px;margin-top:10px}
-#tools .row.sw{flex-wrap:nowrap;align-items:center}#tools .sw>span{flex:1}
-#tools .sw input{appearance:none;width:44px;height:26px;min-height:26px;padding:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .15s}
-#tools .sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}
-#tools .sw input:checked{background:var(--tag)}#tools .sw input:checked::after{left:21px}
-#tools .modes{display:inline-flex;gap:4px;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
-#tools .modes a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:6px 14px;border-radius:999px}#tools .modes a.on{background:var(--ink);color:var(--card)}
-#tools .hide{display:none!important}
-#tools .listed{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px}
-#tools .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}#tools .hd h2{margin:0 0 .3em}
-#tools .mini{min-height:36px;padding:4px 12px;font-size:14px;border-radius:999px;flex:none}#tools .mini.on{background:var(--ink);color:var(--card)}
-#tools .flipcard{perspective:1400px;background:none;border:0;box-shadow:none;padding:0}
-#tools .flip{display:grid;transition:transform .55s cubic-bezier(.3,.1,.2,1);transform-style:preserve-3d}
-#tools .flip.over{transform:rotateY(180deg)}
-#tools .face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 24px #0002}
-#tools .back{transform:rotateY(180deg)}#tools .flip:not(.over) .back,#tools .flip.over .front{visibility:hidden;transition:visibility 0s .28s}
+#tools .badge,#sweeper .badge{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--spudd);border-radius:999px;padding:2px 10px;vertical-align:middle}
+#tools .card,#sweeper .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 8px 24px #0002}
+#tools .card.off,#sweeper .card.off{opacity:.45;pointer-events:none}
+#tools .n,#sweeper .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--card);font-weight:800;font-size:14px;margin-right:8px}
+#tools .go,#sweeper .go{background:var(--ink);color:var(--card);border-color:var(--ink);width:100%;font-size:17px}
+#tools .go:disabled,#sweeper .go:disabled{opacity:.4;cursor:default}
+#tools .row,#sweeper .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#tools .chips,#sweeper .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#tools .chip,#sweeper .chip{min-height:38px;padding:4px 12px;border-radius:999px;font-size:15px}#tools .chip.on,#sweeper .chip.on{background:var(--tag);color:#fff;border-color:var(--tag)}
+#tools label.f,#sweeper label.f{display:block;font-weight:600;margin:10px 0 4px}
+#tools input.addr,#sweeper input.addr{width:100%;font-family:ui-monospace,monospace;font-size:13px}
+#tools .sum,#sweeper .sum{display:grid;gap:8px;margin:6px 0 12px}
+#tools .line,#sweeper .line{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+#tools .line b,#sweeper .line b{font-size:22px;font-stretch:112%}#tools .line .ic,#sweeper .line .ic{font-size:20px}
+#tools .line.send,#sweeper .line.send{border-color:var(--tag)}#tools .line.list,#sweeper .line.list{border-color:var(--spudd)}
+#tools details,#sweeper details{margin-top:6px}#tools summary,#sweeper summary{cursor:pointer;color:var(--mute);font-size:14px}
+#tools .ids,#sweeper .ids{font-size:13px;color:var(--mute);word-break:break-word}
+#tools .cost,#sweeper .cost{display:flex;justify-content:space-between;font-size:15px;border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
+#tools #msg,#sweeper #msg{white-space:pre-wrap;font-size:14px;margin-top:10px}
+#tools .row.sw,#sweeper .row.sw{flex-wrap:nowrap;align-items:center}#tools .sw>span,#sweeper .sw>span{flex:1}
+#tools .sw input,#sweeper .sw input{appearance:none;width:44px;height:26px;min-height:26px;padding:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .15s}
+#tools .sw input::after,#sweeper .sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}
+#tools .sw input:checked,#sweeper .sw input:checked{background:var(--tag)}#tools .sw input:checked::after,#sweeper .sw input:checked::after{left:21px}
+#tools .modes,#sweeper .modes{display:inline-flex;gap:4px;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
+#tools .modes a,#sweeper .modes a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:6px 14px;border-radius:999px}#tools .modes a.on,#sweeper .modes a.on{background:var(--ink);color:var(--card)}
+#tools .hide,#sweeper .hide{display:none!important}
+#tools .listed,#sweeper .listed{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px}
+#tools .hd,#sweeper .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}#tools .hd h2,#sweeper .hd h2{margin:0 0 .3em}
+#tools .mini,#sweeper .mini{min-height:36px;padding:4px 12px;font-size:14px;border-radius:999px;flex:none}#tools .mini.on,#sweeper .mini.on{background:var(--ink);color:var(--card)}
+#tools .flipcard,#sweeper .flipcard{perspective:1400px;background:none;border:0;box-shadow:none;padding:0}
+#tools .flip,#sweeper .flip{display:grid;transition:transform .55s cubic-bezier(.3,.1,.2,1);transform-style:preserve-3d}
+#tools .flip.over,#sweeper .flip.over{transform:rotateY(180deg)}
+#tools .face,#sweeper .face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 24px #0002}
+#tools .back,#sweeper .back{transform:rotateY(180deg)}#tools .flip:not(.over) .back,#sweeper .flip:not(.over) .back,#tools .flip.over .front,#sweeper .flip.over .front{visibility:hidden;transition:visibility 0s .28s}
 @media (prefers-reduced-motion:reduce){#tools .flip{transition:none}}
-#tools .saved{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px}#tools .ct{display:inline-flex;align-items:center}#tools .ct .mini{border-radius:999px 0 0 999px;border-right:0}
-#tools .x{min-height:36px;padding:0 10px;border-radius:0 999px 999px 0;font-size:16px;line-height:1;color:var(--mute)}
-#tools .route:first-child{border-top:0;margin-top:0;padding-top:4px}
-#tools .route{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}#tools .route .hd b{font-size:15px}
-#tools .ok{color:var(--tag);font-weight:700}#tools .bad{color:var(--warn);font-weight:700}
-#tools .head{text-align:center;margin:8px 0 4px}#tools .head h2{font-size:clamp(24px,4.5vw,32px)}
-#tools .head p{margin:4px auto;max-width:560px}.toolanchor{display:block;height:0}
-#tools{max-width:640px;margin:0 auto}
+#tools .saved,#sweeper .saved{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px}#tools .ct,#sweeper .ct{display:inline-flex;align-items:center}#tools .ct .mini,#sweeper .ct .mini{border-radius:999px 0 0 999px;border-right:0}
+#tools .x,#sweeper .x{min-height:36px;padding:0 10px;border-radius:0 999px 999px 0;font-size:16px;line-height:1;color:var(--mute)}
+#tools .route:first-child,#sweeper .route:first-child{border-top:0;margin-top:0;padding-top:4px}
+#tools .route,#sweeper .route{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}#tools .route .hd b,#sweeper .route .hd b{font-size:15px}
+#tools .ok,#sweeper .ok{color:var(--tag);font-weight:700}#tools .bad,#sweeper .bad{color:var(--warn);font-weight:700}
+#tools .head,#sweeper .head{text-align:center;margin:8px 0 4px}#tools .head h2,#sweeper .head h2{font-size:clamp(24px,4.5vw,32px)}
+#tools .head p,#sweeper .head p{margin:4px auto;max-width:560px}.toolanchor{display:block;height:0}
+#tools,#sweeper{max-width:640px;margin:0 auto}
 </style>
 <div id="tools">
 <header class="head">
@@ -212,6 +224,8 @@ progress{width:100%;height:10px}
   <button class="go" id="sign" disabled>Sign once &amp; submit</button>
   <div id="msg" role="status"></div>
 </section>
+
+
 </div>
 </section>
 
@@ -559,6 +573,114 @@ const CG = (() => {
     if (BigInt(listings.length) * EX[0] > 16000000n) throw new Error("too big");
     return { txHex: hex(tx), bodyHex: hex(body), witDatumsHex: hex(witD), redeemersHex: hex(redeemers), auxHex: hex(aux), fee, extra, change };
   }
+  // ---------- buy (sweep) WayUp listings. Mirrors WayUp's own buy txs (decoded Dec 12): per listing, output[k] =
+  // marketplace fee (total payout / 49, i.e. 2% of the price, min = min-UTxO) to WAYUP_MKT with an inline datum =
+  // blake2b(TxOutRef as plutus data), then the datum's payouts in order; redeemer Constr0[k]. + the 1 ADA WayUp fee.
+  const WAYUP_MKT_HEX = "015f08a64f580e581735070e1b1d2ce29ae6942ab45ccff5a1747d228328f17fdd2d8b8f559ad61e899e31eae90b9e209cbedb1ee8a8c6c7d1";
+  // budget per listing grows with its fee output's position k (measured: 139,585 mem / 51.0M steps at k=0, +2,736 / +743k per k)
+  const buyEx = (k) => [BigInt(Math.ceil((140000 + 2800 * k) * 1.3)), BigInt(Math.ceil((51100000 + 760000 * k) * 1.3))];
+  const outRefHash = (txHash, index) => blake2b(cat(new Uint8Array([0xd8, 0x79, 0x9f, 0xd8, 0x79, 0x9f, 0x58, 0x20]), unhex(txHash),
+    new Uint8Array([0xff]), enc(BigInt(index)), new Uint8Array([0xff])));
+  function inlineDatumOut(ab, lov, dat) {       // post-Alonzo output {0: addr, 1: coin, 2: [1, #6.24(bytes)]}
+    const d = cat(head(2, dat.length), dat);   // datum = plutus bytes
+    return cat(new Uint8Array([0xa3, 0x00]), enc(ab), new Uint8Array([0x01]), enc(BigInt(lov)),
+      new Uint8Array([0x02, 0x82, 0x01, 0xd8, 0x18]), head(2, d.length), d);
+  }
+  /** Plutus-data JSON address (Koios datum value) -> address bytes. */
+  function pdAddr(a) {
+    const pc = a.fields[0], sc = a.fields[1];
+    const ph = unhex(pc.fields[0].bytes), pScript = pc.constructor === 1;
+    if (sc.constructor === 1) return cat(new Uint8Array([(pScript ? 0x70 : 0x60) | 1]), ph);
+    const inner = sc.fields[0];
+    if (inner.constructor !== 0) throw new Error("pointer stake address not supported");
+    const cred = inner.fields[0], sh = unhex(cred.fields[0].bytes), sScript = cred.constructor === 1;
+    const hdr = (pScript ? (sScript ? 0x30 : 0x10) : (sScript ? 0x20 : 0x00)) | 1;
+    return cat(new Uint8Array([hdr]), ph, sh);
+  }
+  /** listings: [{txHash, index, lovelace, assets, datumHex, datumJson}]. Returns build() shape + redeemersHex + cost. */
+  function buildBuy({ listings, utxos, changeAddr, params, tipSlot, ex }) {
+    const cpb = BigInt(params.coinsPerByte), fa = BigInt(params.feeA), fb = BigInt(params.feeB), v2 = params.costModelV2;
+    if (!v2 || !v2.length) throw new Error("couldn't read the chain's Plutus cost model - try again");
+    const exOf = (k) => (ex && ex[k]) || buyEx(k);
+    const pm = BigInt(Math.round(params.priceMem * 1e7)), ps = BigInt(Math.round(params.priceSteps * 1e10));
+    const mkt = unhex(WAYUP_MKT_HEX);
+    // outputs per listing, in order
+    const outs = [], plan = [];
+    let pay = 0n;
+    for (const l of listings) {
+      const d = l.datumJson; const lst = d.fields[0].list;
+      const payouts = lst.map((p) => ({ ab: pdAddr(p.fields[0]), amt: BigInt(p.fields[1].int) }));
+      const total = payouts.reduce((s, p) => s + p.amt, 0n);
+      const dat = outRefHash(l.txHash, l.index);
+      let fee = (total + 48n) / 49n;
+      const minFee = (160n + BigInt(inlineDatumOut(mkt, 10000000n, dat).length)) * cpb;
+      if (fee < minFee) fee = minFee;
+      plan.push({ l, k: outs.length, fee, total });
+      outs.push(inlineDatumOut(mkt, fee, dat));
+      for (const p of payouts) outs.push(enc(output(p.ab, p.amt, {})));
+      pay += fee + total;
+    }
+    outs.push(enc(output(unhex(WAYUP_FEE_ADDR_HEX), WAYUP_FEE, {}))); pay += WAYUP_FEE;
+    // wallet inputs: largest plain ADA first until it covers everything + 6 ADA for fee / change
+    const plain = utxos.filter((u) => u.plain && keyAddr(u.addr)).sort((a, b) => (b.lovelace > a.lovelace ? 1 : -1));
+    const pure = plain.filter((u) => !Object.keys(u.assets).length);
+    const col = pure[0];
+    if (!col || col.lovelace < 3000000n) throw new Error("you need a UTxO with only ADA (3+ ADA) for collateral");
+    const chosen = []; let have = 0n;
+    for (const u of [...pure, ...plain.filter((u) => Object.keys(u.assets).length)]) {
+      if (have >= pay + 6000000n) break; chosen.push(u); have += u.lovelace;
+    }
+    if (have < pay + 3000000n) throw new Error(`not enough ADA: this needs about ${(Number(pay) / 1e6 + 3).toFixed(1)} ADA`);
+    const wallet = chosen.map((u) => ({ ...u, script: false }));
+    const ins = listings.map((l) => ({ ...l, script: true })).concat(wallet).sort(cmpIn);
+    const byRef = new Map(plan.map((p) => [p.l.txHash + "#" + p.l.index, p]));
+    const red = [];
+    let exMem = 0n, exSteps = 0n;
+    ins.forEach((u, i) => { if (u.script) { const k = byRef.get(u.txHash + "#" + u.index).k, e = exOf(k); exMem += e[0]; exSteps += e[1];
+      red.push(cat(enc([0n, BigInt(i)]), new Uint8Array([0x82]), constr0(enc(BigInt(k))), enc(e))); } });
+    const redeemers = cat(head(5, red.length), ...red);
+    const datSeen = new Map(); for (const l of listings) datSeen.set(l.datumHex, unhex(l.datumHex));
+    const witD = cat(new Uint8Array([0xd9, 0x01, 0x02, 0x9f]), ...datSeen.values(), new Uint8Array([0xff]));
+    const sdh = scriptDataHash(redeemers, witD, v2);
+    const aux = unhex(AUX_HEX);
+    // what comes back to the buyer: bought NFTs + wallet assets + leftover ADA (split if many assets)
+    const back = {}; let tot = 0n;
+    for (const u of ins) { tot += u.lovelace; for (const [p, m] of Object.entries(u.assets)) for (const [n, q] of Object.entries(m)) addA(back, p, n, q); }
+    const groups = []; let cur = {}, cnt = 0;
+    for (const [p, m] of Object.entries(back)) for (const [n, q] of Object.entries(m)) { if (cnt === 60) { groups.push(cur); cur = {}; cnt = 0; } addA(cur, p, n, q); cnt++; }
+    if (cnt) groups.push(cur);
+    const extraOuts = []; let extra = 0n;
+    for (const g of groups.slice(1)) { const a = minAda(changeAddr, g, cpb); extraOuts.push(enc(output(changeAddr, a, g))); extra += a; }
+    const lastG = groups[0] || {};
+    const nWit = new Set(wallet.map((u) => hex(u.addr.slice(1, 29)))).size + (wallet.some((u) => u === col) ? 0 : 1);
+    const exFeeB = (exMem * pm + 9999999n) / 10000000n + (exSteps * ps + 9999999999n) / 10000000000n;
+    const refFee = REF_SCRIPT_BYTES * BigInt(params.refPerByte || 15);
+    const allOuts = outs.concat(extraOuts);
+    const mk = (fee) => {
+      const tc = ((fee * BigInt(params.colPct || 150)) + 99n) / 100n;
+      const parts = [[0, set258(ins.map((u) => [unhex(u.txHash), BigInt(u.index)]))],
+        [1, cat(head(4, allOuts.length + 1), ...allOuts, enc(output(changeAddr, tot - pay - extra - fee, lastG)))],
+        [2, enc(fee)], [3, enc(BigInt(tipSlot + 7200))], [7, enc(blake2b(aux))], [8, enc(BigInt(tipSlot - 60))], [11, enc(sdh)],
+        [13, set258([[unhex(col.txHash), BigInt(col.index)]])],
+        [16, enc(output(col.addr, col.lovelace - tc, {}))], [17, enc(tc)], [18, set258([[unhex(WAYUP_REF[0]), BigInt(WAYUP_REF[1])]])]];
+      return cat(head(5, parts.length), ...parts.flatMap(([k, v]) => [enc(k), v]));
+    };
+    const witRest = cat(new Uint8Array([0x04]), witD, new Uint8Array([0x05]), redeemers);
+    let fee = 1500000n, body;
+    for (let k = 0; k < 3; k++) {
+      body = mk(fee);
+      const size = BigInt(body.length + witRest.length + aux.length + nWit * 103 + 16);
+      fee = fa * size + fb + exFeeB + refFee + 30000n;
+    }
+    const change = tot - pay - extra - fee;
+    if (change < minAda(changeAddr, lastG, cpb)) throw new Error("not enough ADA for the fee");
+    body = mk(fee);
+    const tx = cat(new Uint8Array([0x84]), body, cat(new Uint8Array([0xa2]), witRest), new Uint8Array([0xf5]), aux);
+    if (tx.length + nWit * 103 > Number(params.maxTxSize || 16384)) throw new Error("too big");
+    if (exMem > 16000000n || exSteps > 9500000000n) throw new Error("too big");
+    return { txHex: hex(tx), bodyHex: hex(body), witDatumsHex: hex(witD), redeemersHex: hex(redeemers), auxHex: hex(aux),
+             fee, spent: pay, plan: plan.map((p) => ({ ref: p.l.txHash + "#" + p.l.index, fee: p.fee, total: p.total })) };
+  }
   /** WayUp shows price; the listing record pays price - max(2%, 1 ADA). */
   const payoutFor = (priceAda) => BigInt(Math.round((priceAda - Math.max(priceAda * 0.02, 1)) * 1e6));
 
@@ -570,7 +692,7 @@ const CG = (() => {
   const shownPrice = (payout) => { const p = Number(payout) / 1e6; return p / 0.98 * 0.02 >= 1 ? p / 0.98 : p + 1; };
   const sellerOf = (addr) => { try { const b = bech32Decode(addr).bytes; return addrString(cat(new Uint8Array([0xe1]), b.slice(29, 57))).replace(/^addr/, "stake").slice(0, 14) + "..."; } catch (e) { return "?"; } };
   return { POLICY, WAYUP_SCRIPT, datumPayout, shownPrice, sellerOf, hex, unhex, blake2b, bech32Decode, bech32Encode, addrBytes, addrString, enc, dec, parseUtxo, prepTraits, poolsOf,
-           traitsFromMetadata, listingDatum, build, buildCancel, scriptDataHash, assemble, payoutFor, keyAddr };
+           traitsFromMetadata, listingDatum, build, buildCancel, buildBuy, outRefHash, scriptDataHash, assemble, payoutFor, keyAddr };
 })();
 
 
@@ -599,7 +721,7 @@ function load(j) {
     const items = u.assets.map((a) => { const nm = new TextDecoder().decode(CG.unhex(a.hex)); const m = nm.match(/(\d+)\s*$/); const serial = m ? +m[1] : 0;
       const tr = CG.traitsFromMetadata(a.md, a.hex); return { serial, hex: a.hex, ...fixPools(CG.poolsOf(tr, T, serial)), known: !!Object.keys(tr).length }; });
     const pay = CG.datumPayout(u.datum);
-    return { seller: CG.sellerOf(u.address), items, price: pay == null ? null : CG.shownPrice(pay) };
+    return { seller: CG.sellerOf(u.address), address: u.address, payout: pay == null ? null : pay.toString(), items, price: pay == null ? null : CG.shownPrice(pay) };
   }).filter((l) => l.price != null);
 }
 $("mscan").onclick = async () => {
@@ -621,9 +743,10 @@ function render() {
     .map((l) => { const hit = l.items.filter(ok); return { ...l, hit, per: hit.length ? l.price / hit.length : Infinity }; })
     .filter((l) => l.hit.length && (l.items.length === 1 ? (isNaN(max) || l.per <= max) : l.hit.length >= minHits)).sort((a, b) => a.per - b.per);
   $("msum").textContent = `${res.length} listing${res.length === 1 ? "" : "s"}: ${kind === "1" ? "singles" : kind === "b" ? "bundles" : "singles and bundles"} with ${inc.length ? inc.join(all ? " + " : " or ") : "any cash grab"}${exc.length ? " (not " + exc.join(", ") + ")" : ""}${kind !== "1" && minHits > 1 ? `, bundles holding ${minHits}+` : ""}${kind !== "b" && !isNaN(max) ? `, singles at ${max} ADA or less` : ""} - best price per ${tag} first`;
-  $("mres").innerHTML = res.slice(0, 200).map((l) => {
+  window.__findRes = res; window.dispatchEvent(new Event("findresults"));
+  $("mres").innerHTML = res.slice(0, 200).map((l, i) => {
     const single = l.items.length === 1, list = single ? l.items : l.hit;
-    return `<div class="lst"><div><b>${single ? "Single #" + l.items[0].serial : `Bundle of ${l.items.length} - ${l.hit.length} ${esc(tag)}`}</b>
+    return `<div class="lst" data-i="${i}"><div><b>${single ? "Single #" + l.items[0].serial : `Bundle of ${l.items.length} - ${l.hit.length} ${esc(tag)}`}</b>
       <div class="items">${esc(list.map((it) => "#" + it.serial + " " + (it.pools.join("/") || "-") + (it.unsure.length || it.unknown.length || !it.known ? " (check)" : "")).join(" · "))}</div></div>
       <div class="pr">${l.per.toFixed(2)} ADA<span>${single ? "listed price" : `${l.price.toFixed(1)} ADA ÷ ${l.hit.length} each`}</span></div>
       <div class="m">Seller ${esc(l.seller)} · open on WayUp: ${list.slice(0, 15).map((it) => `<a href="https://www.wayup.io/collection/${CG.POLICY}/asset/${esc(it.hex)}" target="_blank" rel="noopener">#${it.serial}</a>`).join(" ")}</div></div>`;
@@ -692,7 +815,9 @@ function listWallets() {
   $("wallets").innerHTML = names.length ? names.map((n) => `<button class="go" style="width:auto" data-w="${esc(n)}">${esc(c[n].name || n)}</button>`).join("")
     : `<span class="mute">No wallet found. Open this page in your wallet app's browser (VESPR, Eternl) or a browser with a wallet extension.</span>`;
 }
-setTimeout(listWallets, 500); setTimeout(listWallets, 2000);
+const listBoth = () => { listWallets(); $("swWallets").innerHTML = $("wallets").innerHTML; };
+setTimeout(listBoth, 500); setTimeout(listBoth, 2000);
+$("swWallets").addEventListener("click", (e) => { const n = e.target.closest("[data-w]")?.dataset.w; if (n) [...$("wallets").querySelectorAll("[data-w]")].find((b) => b.dataset.w === n)?.click(); });
 $("wallets").addEventListener("click", async (e) => {
   const n = e.target.closest("[data-w]")?.dataset.w; if (!n) return;
   try {
@@ -726,6 +851,7 @@ async function load() {
   $("who").innerHTML = `<span class="ok">Connected</span> - ${nfts.length} Cash Grab${nfts.length === 1 ? "" : "s"} in this wallet`;
   for (const id of ["c2", "c3", "c4"]) $(id).classList.remove("off");
   loadListings().catch(() => {});
+  swUpdate();
   render();
 }
 
@@ -825,17 +951,102 @@ function toOk(raw = cfg.to) {
 let mode = "both";
 const SUB = { both: "Send one pool's Cash Grabs to another wallet and list the rest as WayUp bundles, in <b>one transaction you sign once</b>.",
   send: "Send every Cash Grab from the pools you pick to another wallet, in <b>one transaction</b>.",
-  dump: "List your Cash Grabs as WayUp bundles of <b>one pool each</b>, all in <b>one transaction</b>." };
+  dump: "List your Cash Grabs as WayUp bundles of <b>one pool each</b>, all in <b>one transaction</b>.",
+  sweep: "Buy the cheapest Cash Grabs per match for one pool from WayUp, singles and bundles, in <b>one transaction</b>." };
 function setMode() {
   const m = ({ "#sort-n-send": "send", "#pool-dumper": "dump", "#both": "both" })[location.hash]; if (m) mode = m;
-  $("ttl").firstChild.textContent = { both: "Sort n Send + Pool Dumper ", send: "Sort n Send ", dump: "Pool Dumper " }[mode];
+  $("ttl").firstChild.textContent = { both: "Sort n Send + Pool Dumper ", send: "Sort n Send ", dump: "Pool Dumper ", sweep: "Pool Sweeper " }[mode];
   $("sub").innerHTML = SUB[mode];
   for (const a of $("modes").children) a.classList.toggle("on", a.getAttribute("href") === ({ send: "#sort-n-send", dump: "#pool-dumper", both: "#both" })[mode]);
-  $("c2").classList.toggle("hide", mode === "dump"); $("c3").classList.toggle("hide", mode === "send"); $("dumpRow").classList.toggle("hide", mode === "dump");
+  $("c2").classList.toggle("hide", mode === "dump" || mode === "sweep"); $("c3").classList.toggle("hide", mode === "send" || mode === "sweep"); $("dumpRow").classList.toggle("hide", mode === "dump");
+
   $("n2").textContent = $("n2b").textContent = 2; $("n3").textContent = mode === "dump" ? 2 : 3; $("n4").textContent = mode === "both" ? 4 : 3;
   render();
 }
 window.addEventListener("hashchange", setMode);
+
+// ---------- Sweep (inside Find): buy the best N of the scan results in one transaction
+let swSel = null;
+cfg.sw = Object.assign({ n: 5, mix: false }, cfg.sw || {});
+const stakeOf = (a) => { try { return CG.hex(CG.addrBytes(a).slice(29, 57)); } catch (e) { return ""; } };
+function swLists() {
+  const mine = changeAddr ? CG.hex(changeAddr.slice(29, 57)) : "";
+  const all = (window.__findRes || []).filter((l) => l.address && l.payout != null && stakeOf(l.address) !== mine);
+  return { all, pure: all.filter((l) => l.hit.length === l.items.length) };
+}
+function swMark(pick) {               // highlight the result cards the sweep would buy (after Find has drawn them)
+  setTimeout(() => {
+    const on = new Set((pick || []).map((l) => (window.__findRes || []).indexOf(l)));
+    document.querySelectorAll("#mres .lst[data-i]").forEach((el) => el.classList.toggle("pick", on.has(+el.dataset.i)));
+  }, 0);
+}
+function swUpdate() {
+  const res = window.__findRes;
+  $("msweep").disabled = !(res && res.length); $("msweep").title = res ? "" : "Scan first";
+  if ($("swPanel").hidden) { swMark([]); return; }
+  $("swWho").innerHTML = $("who").innerHTML;
+  const { all, pure } = swLists(), top = all.slice(0, 25), mixed = top.filter((l) => l.hit.length < l.items.length);
+  $("swMixRow").hidden = !mixed.length;
+  if (mixed.length) $("swMixNote").textContent = `(${mixed.length} of the best bundles also hold Cash Grabs outside your pick)`;
+  const list = (cfg.sw.mix && mixed.length ? all : pure).slice(0, 25), N = list.length;
+  const sl = $("swN"); sl.max = Math.max(1, N); cfg.sw.n = Math.min(Math.max(1, cfg.sw.n), Math.max(1, N)); sl.value = cfg.sw.n; sl.disabled = N < 2;
+  $("swNv").textContent = N ? cfg.sw.n : 0;
+  const pick = N ? list.slice(0, cfg.sw.n) : [], spend = pick.reduce((t, l) => t + l.price, 0);
+  const matches = pick.reduce((t, l) => t + l.hit.length, 0), extra = pick.reduce((t, l) => t + l.items.length - l.hit.length, 0);
+  swSel = { pick: pick.map((l) => ({ l, m: l.hit.length })) };
+  swMark(pick);
+  $("swInfo").innerHTML = N ? `The best <b>${cfg.sw.n}</b> of ${N} listing${N > 1 ? "s" : ""}: <b>${matches}</b> matching Cash Grab${matches > 1 ? "s" : ""}${extra ? ` + ${extra} other` : ""} for about <b>${spend.toFixed(1)} ADA</b> (${(spend / matches).toFixed(2)} per match)`
+    : "Nothing to sweep in these results" + (mixed.length ? " - only mixed bundles; switch them on below." : ".");
+  $("swGo").textContent = N ? `Buy ${cfg.sw.n} (1 transaction)` : "Buy";
+  $("swGo").disabled = !api || !N;
+  if (!api && !$("swMsg").innerHTML) $("swMsg").textContent = "Connect your wallet above to buy.";
+}
+$("msweep").onclick = () => { $("swPanel").hidden = false; $("swMsg").textContent = ""; swUpdate(); $("swPanel").scrollIntoView?.({ block: "nearest", behavior: "smooth" }); };
+$("swN").oninput = () => { cfg.sw.n = +$("swN").value; save(); swUpdate(); };
+$("swMix").checked = cfg.sw.mix;
+$("swMix").onchange = () => { cfg.sw.mix = $("swMix").checked; save(); swUpdate(); };
+window.addEventListener("findresults", swUpdate);
+$("swGo").onclick = async () => {
+  if (!swSel || !swSel.pick.length || !api) return;
+  const m = $("swMsg"); $("swGo").disabled = true;
+  try {
+    m.textContent = "Checking the listings on the chain...";
+    const flt = "asset_list=cs." + encodeURIComponent(JSON.stringify([{ policy_id: CG.POLICY }]));
+    const us = await kpost(`credential_utxos?${flt}&select=tx_hash,tx_index,address,value,datum_hash,inline_datum,asset_list&limit=1000`,
+      { _payment_credentials: [CG.WAYUP_SCRIPT], _extended: true });
+    const key = (addr, hexes) => addr + "|" + [...hexes].sort().join(",");
+    const live = new Map(us.map((u) => [key(u.address, u.asset_list.filter((a) => a.policy_id === CG.POLICY).map((a) => a.asset_name)), u]));
+    const want = swSel.pick.map((x) => ({ x, u: live.get(key(x.l.address, x.l.items.map((i) => i.hex))) })).filter((y) => y.u);
+    const hashes = [...new Set(want.filter((y) => y.u.datum_hash && !y.u.inline_datum).map((y) => y.u.datum_hash))];
+    const ds = hashes.length ? await kpost("datum_info", { _datum_hashes: hashes }) : [];
+    const byH = Object.fromEntries(ds.map((d) => [d.datum_hash, d]));
+    const L = [];
+    for (const { x, u } of want) {
+      const d = u.inline_datum ? null : byH[u.datum_hash];
+      if (!d || !d.bytes || CG.datumPayout(d.value) !== BigInt(x.l.payout)) continue;
+      const assets = {}; for (const a of u.asset_list) (assets[a.policy_id] = assets[a.policy_id] || {})[a.asset_name] = BigInt(a.quantity);
+      L.push({ txHash: u.tx_hash, index: u.tx_index, lovelace: BigInt(u.value), assets, datumHex: d.bytes, datumJson: d.value, x });
+    }
+    const gone = swSel.pick.length - L.length;
+    if (!L.length) throw new Error("all of them were sold or changed since the scan - scan again in a few minutes");
+    const c = await (await fetch(KOIOS + "/cli_protocol_params")).json();
+    const pr = { feeA: c.txFeePerByte, feeB: c.txFeeFixed, coinsPerByte: c.utxoCostPerByte, maxTxSize: c.maxTxSize, costModelV2: c.costModels.PlutusV2,
+      priceMem: c.executionUnitPrices.priceMemory, priceSteps: c.executionUnitPrices.priceSteps, refPerByte: c.minFeeRefScriptCostPerByte, colPct: c.collateralPercentage };
+    const tip = Number((await (await fetch(KOIOS + "/tip")).json())[0].abs_slot);
+    utxos = ((await api.getUtxos()) || []).map(CG.parseUtxo);
+    let n = L.length, b = null;
+    while (n > 0 && !b) { try { b = CG.buildBuy({ listings: L.slice(0, n), utxos, changeAddr, params: pr, tipSlot: tip }); } catch (e) { if (e.message !== "too big") throw e; n = Math.floor(n * 0.8); } }
+    if (!b) throw new Error("couldn't fit a listing in one transaction");
+    m.textContent = "Checking it against WayUp's contract...";
+    const ev = await kpost("ogmios", { jsonrpc: "2.0", method: "evaluateTransaction", params: { transaction: { cbor: b.txHex } } });
+    if (!ev.result) throw new Error("WayUp's contract would reject this, so nothing was sent. " + JSON.stringify(ev.error || ev).slice(0, 160));
+    const got = L.slice(0, n).reduce((t, l) => t + l.x.m, 0);
+    m.textContent = `Buying ${n} listing${n > 1 ? "s" : ""} (${got} matching) for ${(Number(b.spent) / 1e6).toFixed(2)} ADA + ${(Number(b.fee) / 1e6).toFixed(2)} ADA network fee${gone ? ` - ${gone} already sold, skipped` : ""}. Approve in your wallet...`;
+    const w = await api.signTx(b.txHex, true);
+    const id = await api.submitTx(CG.assemble(b, w));
+    m.innerHTML = `<span class="ok">Bought ${n} listing${n > 1 ? "s" : ""}.</span> <a href="https://cardanoscan.io/transaction/${esc(id)}" target="_blank" rel="noopener">${esc(id.slice(0, 16))}...</a>\nThey land in your wallet in a minute or two.`;
+  } catch (e) { m.innerHTML = `<span class="bad">Stopped:</span> ${esc(e.info || e.message || JSON.stringify(e))}`; $("swGo").disabled = false; }
+};
 
 // ---------- plan
 function plan() {
@@ -1026,6 +1237,7 @@ $("sign").onclick = async () => {
 };
 drawRoutes();
 setMode();
+swUpdate();
 }
 </script>
 </body>
