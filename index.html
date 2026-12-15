@@ -62,7 +62,18 @@ html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#
 .menu nav a{display:block;padding:12px 16px;color:var(--ink);text-decoration:none;font-weight:600}
 .menu nav hr{border:0;border-top:3px solid var(--ink);margin:4px 0}
 .menu nav a:hover,.menu nav a:focus-visible{background:light-dark(#f3e8d4,#2a2533)}
+#tools #c1,#swWallets,#swWho,#unWallets,#unWho{display:none!important}
+.wpill .err{font-size:13px;color:var(--warn);max-width:220px}
+.wpill{position:fixed;top:12px;right:118px;z-index:5}
+.wpill summary{list-style:none;cursor:pointer;background:var(--ink);color:var(--card);border:1px solid var(--ink);border-radius:10px;padding:9px 14px;font-weight:700;min-height:44px;box-shadow:0 6px 18px #0002;white-space:nowrap}
+.wpill summary::-webkit-details-marker{display:none}
+.wpill .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3ddc84;margin-right:7px;vertical-align:middle}
+.wpill #wpillList{position:absolute;right:0;margin-top:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #0003;min-width:190px;padding:8px;display:grid;gap:6px}
+.wpill #wpillList button{width:100%;font-weight:700}
+@media (max-width:420px){.wpill summary{padding:9px 10px;font-size:14px}}
+@media (max-width:640px){body>.wrap{padding-top:52px}}
 </style>
+<details class="wpill" id="wpill"><summary id="wpillSum">Connect wallet</summary><div id="wpillList"></div></details>
 <details class="menu" id="menu"><summary>Menu &#9662;</summary>
   <nav><a href="#find">Find matching cash grabs</a><hr><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a><hr><a href="#unlist-all">Unlist All</a><a href="#semi-useless-data">semi useless data</a></nav>
 </details>
@@ -176,7 +187,7 @@ progress{width:100%;height:10px}
   <h2 id="ttl">Sort n Send + Pool Dumper <span class="badge">new</span></h2>
   <p id="sub">Send one pool's Cash Grabs to another wallet and list the rest as WayUp bundles, in <b>one transaction you sign once</b>.</p>
   <nav class="modes" id="modes"><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a></nav>
-  <p class="mute">Nothing happens until you approve it in your wallet. Never asks for a seed phrase.</p>
+  <p class="mute">Connect your wallet at the top right to start. Nothing happens until you approve it in your wallet. Never asks for a seed phrase.</p>
 </header>
 
 <section class="card" id="c1">
@@ -235,7 +246,7 @@ progress{width:100%;height:10px}
 <section id="unlist-all" aria-label="Unlist All"><div id="unlister">
 <header class="head"><h2>Unlist All <span class="badge">new</span></h2>
 <p>Unlist your WayUp listings from <b>any collection</b> at once. HOSKY Cash Grabs are free; other collections cost <b>1 ADA</b> per unlist (free if you hold 1B HOSKY).</p></header>
-<section class="card off" id="c6">
+<section class="card" id="c6">
     <div class="row" id="unWallets"></div>
   <p class="mute" id="unWho" style="margin:6px 0 10px"></p>
   <p class="mute" style="margin:0 0 6px">Take your WayUp listings down in as few transactions as possible - every collection, or just the ones you pick.</p>
@@ -245,7 +256,7 @@ progress{width:100%;height:10px}
     <p class="mute" id="unlistFee" style="margin:8px 0"></p>
     <button class="go" id="unlist">Unlist all</button>
   </div>
-  <div class="mute" id="unlistMsg" role="status" style="white-space:pre-wrap;margin-top:6px">Connect your wallet above to see your listings.</div>
+  <div class="mute" id="unlistMsg" role="status" style="white-space:pre-wrap;margin-top:6px">Connect your wallet (top right) to see your listings.</div>
 </section></div></section>
 
 
@@ -850,6 +861,13 @@ const listUn = () => { $("unWallets").innerHTML = $("wallets").innerHTML; };
 setTimeout(listUn, 600); setTimeout(listUn, 2100);
 $("unWallets").addEventListener("click", (e) => { const n = e.target.closest("[data-w]")?.dataset.w; if (n) [...$("wallets").querySelectorAll("[data-w]")].find((b) => b.dataset.w === n)?.click(); });
 new MutationObserver(() => { $("unWho").innerHTML = $("who").innerHTML; }).observe($("who"), { childList: true, subtree: true, characterData: true });
+// Dec 15: always-visible wallet button next to the menu (top right) - same wallets, same connection
+const listPill = () => { $("wpillList").innerHTML = $("wallets").innerHTML || '<span class="mute">No wallet found</span>'; };
+setTimeout(listPill, 600); setTimeout(listPill, 2100);
+$("wpillList").addEventListener("click", (e) => { const n = e.target.closest("[data-w]")?.dataset.w; if (!n) return; $("wpill").open = false; [...$("wallets").querySelectorAll("[data-w]")].find((b) => b.dataset.w === n)?.click(); });
+new MutationObserver(() => { const t = $("who").textContent; if (/Connected/.test(t) && changeAddr) { const a = CG.addrString(changeAddr); $("wpillSum").innerHTML = `<span class="dot"></span>${a.slice(0, 9)}...${a.slice(-4)}`; } else if (/Connecting/.test(t)) $("wpillSum").textContent = "Connecting...";
+  else if (/Couldn't/.test(t)) { $("wpillSum").textContent = "Connect wallet"; listPill(); $("wpillList").insertAdjacentHTML("beforeend", `<div class="err">${$("who").innerHTML}</div>`); $("wpill").open = true; }
+  else if (/Connected/.test(t)) { $("wpillList").querySelector(".err")?.remove(); } }).observe($("who"), { childList: true, subtree: true, characterData: true });
 $("wallets").addEventListener("click", async (e) => {
   const n = e.target.closest("[data-w]")?.dataset.w; if (!n) return;
   try {
@@ -994,7 +1012,7 @@ function setMode() {
   const un = mode === "unlist";
   $("c2").classList.toggle("hide", mode === "dump" || mode === "sweep" || un); $("c3").classList.toggle("hide", mode === "send" || mode === "sweep" || un); $("dumpRow").classList.toggle("hide", mode === "dump");
 
-  $("n2").textContent = $("n2b").textContent = 2; $("n3").textContent = mode === "dump" ? 2 : 3; $("n4").textContent = mode === "both" ? 4 : 3;
+  $("n2").textContent = $("n2b").textContent = 1; $("n3").textContent = mode === "dump" ? 1 : 2; $("n4").textContent = mode === "both" ? 3 : 2;
   render();
 }
 window.addEventListener("hashchange", setMode);
@@ -1033,7 +1051,7 @@ function swUpdate() {
     : "Nothing to sweep in these results" + (mixed.length ? " - only mixed bundles; switch them on below." : ".");
   $("swGo").textContent = N ? `Buy ${cfg.sw.n} (1 transaction)` : "Buy";
   $("swGo").disabled = !api || !N;
-  if (!api && !$("swMsg").innerHTML) $("swMsg").textContent = "Connect your wallet above to buy.";
+  if (!api && !$("swMsg").innerHTML) $("swMsg").textContent = "Connect your wallet (top right) to buy.";
 }
 $("msweep").onclick = () => { $("swPanel").hidden = false; $("swMsg").textContent = ""; swUpdate(); $("swPanel").scrollIntoView?.({ block: "nearest", behavior: "smooth" }); };
 $("swN").oninput = () => { cfg.sw.n = +$("swN").value; save(); swUpdate(); };
