@@ -54,7 +54,7 @@ button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,s
 
 <style>
 .menu{position:fixed;top:12px;right:12px;z-index:5}
-html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#both,#pool-sweeper{scroll-margin-top:72px}
+html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#both,#pool-sweeper,#unlist-all{scroll-margin-top:72px}
 .soon{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#fff;background:var(--spudd);border-radius:999px;padding:2px 8px;vertical-align:middle}
 .menu summary{list-style:none;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:700;min-height:44px;box-shadow:0 6px 18px #0002}
 .menu summary::-webkit-details-marker{display:none}
@@ -64,7 +64,7 @@ html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#
 .menu nav a:hover,.menu nav a:focus-visible{background:light-dark(#f3e8d4,#2a2533)}
 </style>
 <details class="menu" id="menu"><summary>Menu &#9662;</summary>
-  <nav><a href="#find">Find matching cash grabs</a><hr><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a><a href="#semi-useless-data">semi useless data</a></nav>
+  <nav><a href="#find">Find matching cash grabs</a><hr><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a><hr><a href="#unlist-all">Unlist All</a><a href="#semi-useless-data">semi useless data</a></nav>
 </details>
 <div class="wrap">
 <header class="hero">
@@ -124,49 +124,52 @@ progress{width:100%;height:10px}
 
 <section id="both" aria-label="Sort n Send and Pool Dumper"><span class="toolanchor" id="sort-n-send"></span><span class="toolanchor" id="pool-dumper"></span>
 <style>
-#tools .badge,#sweeper .badge{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--spudd);border-radius:999px;padding:2px 10px;vertical-align:middle}
-#tools .card,#sweeper .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 8px 24px #0002}
-#tools .card.off,#sweeper .card.off{opacity:.45;pointer-events:none}
-#tools .n,#sweeper .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--card);font-weight:800;font-size:14px;margin-right:8px}
-#tools .go,#sweeper .go{background:var(--ink);color:var(--card);border-color:var(--ink);width:100%;font-size:17px}
-#tools .go:disabled,#sweeper .go:disabled{opacity:.4;cursor:default}
-#tools .row,#sweeper .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#tools .chips,#sweeper .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-#tools .chip,#sweeper .chip{min-height:38px;padding:4px 12px;border-radius:999px;font-size:15px}#tools .chip.on,#sweeper .chip.on{background:var(--tag);color:#fff;border-color:var(--tag)}
-#tools label.f,#sweeper label.f{display:block;font-weight:600;margin:10px 0 4px}
-#tools input.addr,#sweeper input.addr{width:100%;font-family:ui-monospace,monospace;font-size:13px}
-#tools .sum,#sweeper .sum{display:grid;gap:8px;margin:6px 0 12px}
-#tools .line,#sweeper .line{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-#tools .line b,#sweeper .line b{font-size:22px;font-stretch:112%}#tools .line .ic,#sweeper .line .ic{font-size:20px}
-#tools .line.send,#sweeper .line.send{border-color:var(--tag)}#tools .line.list,#sweeper .line.list{border-color:var(--spudd)}
-#tools details,#sweeper details{margin-top:6px}#tools summary,#sweeper summary{cursor:pointer;color:var(--mute);font-size:14px}
-#tools .ids,#sweeper .ids{font-size:13px;color:var(--mute);word-break:break-word}
-#tools .cost,#sweeper .cost{display:flex;justify-content:space-between;font-size:15px;border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
-#tools #msg,#sweeper #msg{white-space:pre-wrap;font-size:14px;margin-top:10px}
-#tools .row.sw,#sweeper .row.sw{flex-wrap:nowrap;align-items:center}#tools .sw>span,#sweeper .sw>span{flex:1}
-#tools .sw input,#sweeper .sw input{appearance:none;width:44px;height:26px;min-height:26px;padding:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .15s}
-#tools .sw input::after,#sweeper .sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}
-#tools .sw input:checked,#sweeper .sw input:checked{background:var(--tag)}#tools .sw input:checked::after,#sweeper .sw input:checked::after{left:21px}
-#tools .modes,#sweeper .modes{display:inline-flex;gap:4px;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
-#tools .modes a,#sweeper .modes a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:6px 14px;border-radius:999px}#tools .modes a.on,#sweeper .modes a.on{background:var(--ink);color:var(--card)}
-#tools .hide,#sweeper .hide{display:none!important}
-#tools .listed,#sweeper .listed{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px}
-#tools .hd,#sweeper .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}#tools .hd h2,#sweeper .hd h2{margin:0 0 .3em}
-#tools .mini,#sweeper .mini{min-height:36px;padding:4px 12px;font-size:14px;border-radius:999px;flex:none}#tools .mini.on,#sweeper .mini.on{background:var(--ink);color:var(--card)}
-#tools .flipcard,#sweeper .flipcard{perspective:1400px;background:none;border:0;box-shadow:none;padding:0}
-#tools .flip,#sweeper .flip{display:grid;transition:transform .55s cubic-bezier(.3,.1,.2,1);transform-style:preserve-3d}
-#tools .flip.over,#sweeper .flip.over{transform:rotateY(180deg)}
-#tools .face,#sweeper .face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 24px #0002}
-#tools .back,#sweeper .back{transform:rotateY(180deg)}#tools .flip:not(.over) .back,#sweeper .flip:not(.over) .back,#tools .flip.over .front,#sweeper .flip.over .front{visibility:hidden;transition:visibility 0s .28s}
+#tools .badge,#sweeper .badge,#unlister .badge{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--spudd);border-radius:999px;padding:2px 10px;vertical-align:middle}
+#tools .card,#sweeper .card,#unlister .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 8px 24px #0002}
+#tools .card.off,#sweeper .card.off,#unlister .card.off{opacity:.45;pointer-events:none}
+#tools .n,#sweeper .n,#unlister .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--card);font-weight:800;font-size:14px;margin-right:8px}
+#tools .go,#sweeper .go,#unlister .go{background:var(--ink);color:var(--card);border-color:var(--ink);width:100%;font-size:17px}
+#tools .go:disabled,#sweeper .go:disabled,#unlister .go:disabled{opacity:.4;cursor:default}
+#tools .row,#sweeper .row,#unlister .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#tools .chips,#sweeper .chips,#unlister .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#tools .chip,#sweeper .chip,#unlister .chip{min-height:38px;padding:4px 12px;border-radius:999px;font-size:15px}#tools .chip.on,#sweeper .chip.on,#unlister .chip.on{background:var(--tag);color:#fff;border-color:var(--tag)}
+#tools label.f,#sweeper label.f,#unlister label.f{display:block;font-weight:600;margin:10px 0 4px}
+#tools input.addr,#sweeper input.addr,#unlister input.addr{width:100%;font-family:ui-monospace,monospace;font-size:13px}
+#tools .sum,#sweeper .sum,#unlister .sum{display:grid;gap:8px;margin:6px 0 12px}
+#tools .line,#sweeper .line,#unlister .line{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+#tools .line b,#sweeper .line b,#unlister .line b{font-size:22px;font-stretch:112%}#tools .line .ic,#sweeper .line .ic,#unlister .line .ic{font-size:20px}
+#tools .line.send,#sweeper .line.send,#unlister .line.send{border-color:var(--tag)}#tools .line.list,#sweeper .line.list,#unlister .line.list{border-color:var(--spudd)}
+#tools details,#sweeper details,#unlister details{margin-top:6px}#tools summary,#sweeper summary,#unlister summary{cursor:pointer;color:var(--mute);font-size:14px}
+#tools .ids,#sweeper .ids,#unlister .ids{font-size:13px;color:var(--mute);word-break:break-word}
+#tools .cost,#sweeper .cost,#unlister .cost{display:flex;justify-content:space-between;font-size:15px;border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
+#tools #msg,#sweeper #msg,#unlister #msg{white-space:pre-wrap;font-size:14px;margin-top:10px}
+#tools .row.sw,#sweeper .row.sw,#unlister .row.sw{flex-wrap:nowrap;align-items:center}#tools .sw>span,#sweeper .sw>span,#unlister .sw>span{flex:1}
+#tools .sw input,#sweeper .sw input,#unlister .sw input{appearance:none;width:44px;height:26px;min-height:26px;padding:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .15s}
+#tools .sw input::after,#sweeper .sw input::after,#unlister .sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}
+#tools .sw input:checked,#sweeper .sw input:checked,#unlister .sw input:checked{background:var(--tag)}#tools .sw input:checked::after,#sweeper .sw input:checked::after,#unlister .sw input:checked::after{left:21px}
+#tools .modes,#sweeper .modes,#unlister .modes{display:inline-flex;gap:4px;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
+#tools .modes a,#sweeper .modes a,#unlister .modes a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:6px 14px;border-radius:999px}#tools .modes a.on,#sweeper .modes a.on,#unlister .modes a.on{background:var(--ink);color:var(--card)}
+#tools .hide,#sweeper .hide,#unlister .hide{display:none!important}
+#tools .listed,#sweeper .listed,#unlister .listed{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px}
+#tools .hd,#sweeper .hd,#unlister .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}#tools .hd h2,#sweeper .hd h2,#unlister .hd h2{margin:0 0 .3em}
+#tools .listbox,#sweeper .listbox,#unlister .listbox{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px}
+#tools .colls,#sweeper .colls,#unlister .colls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#tools .colls .chip,#sweeper .colls .chip,#unlister .colls .chip{min-height:34px;font-size:14px}#tools .colls .chip small,#sweeper .colls .chip small,#unlister .colls .chip small{opacity:.75;margin-left:4px}
+#tools .mini,#sweeper .mini,#unlister .mini{min-height:36px;padding:4px 12px;font-size:14px;border-radius:999px;flex:none}#tools .mini.on,#sweeper .mini.on,#unlister .mini.on{background:var(--ink);color:var(--card)}
+#tools .flipcard,#sweeper .flipcard,#unlister .flipcard{perspective:1400px;background:none;border:0;box-shadow:none;padding:0}
+#tools .flip,#sweeper .flip,#unlister .flip{display:grid;transition:transform .55s cubic-bezier(.3,.1,.2,1);transform-style:preserve-3d}
+#tools .flip.over,#sweeper .flip.over,#unlister .flip.over{transform:rotateY(180deg)}
+#tools .face,#sweeper .face,#unlister .face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 24px #0002}
+#tools .back,#sweeper .back,#unlister .back{transform:rotateY(180deg)}#tools .flip:not(.over) .back,#sweeper .flip:not(.over) .back,#unlister .flip:not(.over) .back,#tools .flip.over .front,#sweeper .flip.over .front,#unlister .flip.over .front{visibility:hidden;transition:visibility 0s .28s}
 @media (prefers-reduced-motion:reduce){#tools .flip{transition:none}}
-#tools .saved,#sweeper .saved{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px}#tools .ct,#sweeper .ct{display:inline-flex;align-items:center}#tools .ct .mini,#sweeper .ct .mini{border-radius:999px 0 0 999px;border-right:0}
-#tools .x,#sweeper .x{min-height:36px;padding:0 10px;border-radius:0 999px 999px 0;font-size:16px;line-height:1;color:var(--mute)}
-#tools .route:first-child,#sweeper .route:first-child{border-top:0;margin-top:0;padding-top:4px}
-#tools .route,#sweeper .route{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}#tools .route .hd b,#sweeper .route .hd b{font-size:15px}
-#tools .ok,#sweeper .ok{color:var(--tag);font-weight:700}#tools .bad,#sweeper .bad{color:var(--warn);font-weight:700}
+#tools .saved,#sweeper .saved,#unlister .saved{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px}#tools .ct,#sweeper .ct,#unlister .ct{display:inline-flex;align-items:center}#tools .ct .mini,#sweeper .ct .mini,#unlister .ct .mini{border-radius:999px 0 0 999px;border-right:0}
+#tools .x,#sweeper .x,#unlister .x{min-height:36px;padding:0 10px;border-radius:0 999px 999px 0;font-size:16px;line-height:1;color:var(--mute)}
+#tools .route:first-child,#sweeper .route:first-child,#unlister .route:first-child{border-top:0;margin-top:0;padding-top:4px}
+#tools .route,#sweeper .route,#unlister .route{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}#tools .route .hd b,#sweeper .route .hd b,#unlister .route .hd b{font-size:15px}
+#tools .ok,#sweeper .ok,#unlister .ok{color:var(--tag);font-weight:700}#tools .bad,#sweeper .bad,#unlister .bad{color:var(--warn);font-weight:700}
 #tools .head,#sweeper .head{text-align:center;margin:8px 0 4px}#tools .head h2,#sweeper .head h2{font-size:clamp(24px,4.5vw,32px)}
 #tools .head p,#sweeper .head p{margin:4px auto;max-width:560px}.toolanchor{display:block;height:0}
-#tools,#sweeper{max-width:640px;margin:0 auto}
+#tools,#sweeper,#unlister{max-width:640px;margin:0 auto}
+#unlister .head{text-align:center;margin:8px 0 4px}#unlister .head h2{font-size:clamp(24px,4.5vw,32px)}#unlister .head p{margin:4px auto;max-width:560px}
 </style>
 <div id="tools">
 <header class="head">
@@ -180,8 +183,6 @@ progress{width:100%;height:10px}
   <h2><span class="n">1</span>Connect your wallet</h2>
   <div class="row" id="wallets"><span class="mute">Looking for wallets...</span></div>
   <p class="mute" id="who" style="margin:8px 0 0"></p>
-  <div class="listed hide" id="listed"><span id="listedTxt"></span><button class="mini" id="unlist">Unlist all</button></div>
-  <div class="mute" id="unlistMsg" role="status" style="white-space:pre-wrap;margin-top:6px"></div>
 </section>
 
 <section class="card off flipcard" id="c2">
@@ -226,8 +227,27 @@ progress{width:100%;height:10px}
 </section>
 
 
+
+
+
 </div>
 </section>
+<section id="unlist-all" aria-label="Unlist All"><div id="unlister">
+<header class="head"><h2>Unlist All <span class="badge">new</span></h2>
+<p>Unlist your WayUp listings from <b>any collection</b> at once. HOSKY Cash Grabs are free; other collections cost <b>1 ADA</b> per unlist (free if you hold 1B HOSKY).</p></header>
+<section class="card off" id="c6">
+    <div class="row" id="unWallets"></div>
+  <p class="mute" id="unWho" style="margin:6px 0 10px"></p>
+  <p class="mute" style="margin:0 0 6px">Take your WayUp listings down in as few transactions as possible - every collection, or just the ones you pick.</p>
+  <div class="listbox hide" style="margin-top:4px" id="listed">
+    <b id="listedTxt"></b>
+    <div class="colls" id="colls" aria-label="Collections to unlist"></div>
+    <p class="mute" id="unlistFee" style="margin:8px 0"></p>
+    <button class="go" id="unlist">Unlist all</button>
+  </div>
+  <div class="mute" id="unlistMsg" role="status" style="white-space:pre-wrap;margin-top:6px">Connect your wallet above to see your listings.</div>
+</section></div></section>
+
 
 <style>
 .apr{overflow-x:auto}.apr table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
@@ -261,6 +281,12 @@ const CG = (() => {
   const WAYUP_FEE_ADDR_HEX = "01b471001bc26e454992f71094b0667f164b4b202d94c48894f92716e528f17fdd2d8b8f559ad61e899e31eae90b9e209cbedb1ee8a8c6c7d1";
   const WAYUP_FEE = 1000000n;
   const AUX_HEX = "a11902a2a1636d7367715761797570205472616e73616374696f6e"; // {674:{"msg":"Wayup Transaction"}}
+  // Spud's Toolbox fee (Dec 15): 1 ADA to $spudsmistakes on paid actions; HOSKY Cash Grabs and 1B+ HOSKY holders pay nothing
+  const SPUD_FEE_ADDR = "addr1q8w9hyxf2mwjxfmt946etsjwh0hj2wttxyrdtr42fuk7uwj2pq9f6hrtsft4fek9ukmkpqtxdephz9477xa6ea3fx23s5ewn2q";
+  const SPUD_FEE = 1000000n;
+  const HOSKY_POLICY = "a0028f350aaabe0545fdcb56b039bfb08e4bb4d8c4d7c3c7d481c235", HOSKY_NAME = "484f534b59";
+  const WAIVE_HOSKY = 1000000000n;      // hold 1B HOSKY (0 decimals) -> every fee waived
+  const hoskyHeld = (utxos) => utxos.reduce((t, u) => t + BigInt(((u.assets || {})[HOSKY_POLICY] || {})[HOSKY_NAME] || 0n), 0n);
 
   // ---------- hex / bytes
   const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -519,7 +545,7 @@ const CG = (() => {
   const scriptDataHash = (redeemers, datums, v2) => blake2b(cat(redeemers, datums, new Uint8Array([0xa1, 0x01]), enc(v2.map(BigInt))));
   /** listings: [{txHash, index, lovelace, assets, datumHex}] owned by this wallet (datum owner = its stake key).
    *  utxos: wallet UTxOs (parsed). Returns same shape as build() plus redeemersHex; throws if it can't fit. */
-  function buildCancel({ listings, utxos, changeAddr, params, tipSlot }) {
+  function buildCancel({ listings, utxos, changeAddr, params, tipSlot, spudFee = false }) {
     if ((changeAddr[0] >> 4) !== 0) throw new Error("needs a normal base wallet address (addr1q...)");
     const stake = changeAddr.slice(29, 57), stakeHex = hex(stake);
     for (const l of listings) if (!l.datumHex.endsWith("581c" + stakeHex + "ff")) throw new Error("a listing isn't owned by this wallet");
@@ -544,6 +570,7 @@ const CG = (() => {
     for (const [p, m] of Object.entries(back)) for (const [n, q] of Object.entries(m)) { if (cnt === 60) { outsAssets.push(curr); curr = {}; cnt = 0; } addA(curr, p, n, q); cnt++; }
     if (cnt) outsAssets.push(curr);
     const fixedOuts = [enc(output(unhex(WAYUP_FEE_ADDR_HEX), WAYUP_FEE, {}))]; let extra = WAYUP_FEE;
+    if (spudFee) { fixedOuts.push(enc(output(addrBytes(SPUD_FEE_ADDR), SPUD_FEE, {}))); extra += SPUD_FEE; }
     for (const as of outsAssets.slice(1)) { const ada = minAda(changeAddr, as, cpb); fixedOuts.push(enc(output(changeAddr, ada, as))); extra += ada; }
     const lastAs = outsAssets[0] || {};
     const nWit = new Set(ins.filter((u) => !u.script).map((u) => hex(u.addr.slice(1, 29)))).size + 1;   // + stake key
@@ -571,7 +598,7 @@ const CG = (() => {
     tx = cat(new Uint8Array([0x84]), body, cat(new Uint8Array([0xa2]), witRest), new Uint8Array([0xf5]), aux);
     if (tx.length + nWit * 103 > Number(params.maxTxSize || 16384)) throw new Error("too big");
     if (BigInt(listings.length) * EX[0] > 16000000n) throw new Error("too big");
-    return { txHex: hex(tx), bodyHex: hex(body), witDatumsHex: hex(witD), redeemersHex: hex(redeemers), auxHex: hex(aux), fee, extra, change };
+    return { txHex: hex(tx), bodyHex: hex(body), witDatumsHex: hex(witD), redeemersHex: hex(redeemers), auxHex: hex(aux), fee, extra, change, spudFee: spudFee ? SPUD_FEE : 0n };
   }
   // ---------- buy (sweep) WayUp listings. Mirrors WayUp's own buy txs (decoded Dec 12): per listing, output[k] =
   // marketplace fee (total payout / 49, i.e. 2% of the price, min = min-UTxO) to WAYUP_MKT with an inline datum =
@@ -598,7 +625,7 @@ const CG = (() => {
     return cat(new Uint8Array([hdr]), ph, sh);
   }
   /** listings: [{txHash, index, lovelace, assets, datumHex, datumJson}]. Returns build() shape + redeemersHex + cost. */
-  function buildBuy({ listings, utxos, changeAddr, params, tipSlot, ex }) {
+  function buildBuy({ listings, utxos, changeAddr, params, tipSlot, ex, spudFee = false }) {
     const cpb = BigInt(params.coinsPerByte), fa = BigInt(params.feeA), fb = BigInt(params.feeB), v2 = params.costModelV2;
     if (!v2 || !v2.length) throw new Error("couldn't read the chain's Plutus cost model - try again");
     const exOf = (k) => (ex && ex[k]) || buyEx(k);
@@ -621,6 +648,7 @@ const CG = (() => {
       pay += fee + total;
     }
     outs.push(enc(output(unhex(WAYUP_FEE_ADDR_HEX), WAYUP_FEE, {}))); pay += WAYUP_FEE;
+    if (spudFee) { outs.push(enc(output(addrBytes(SPUD_FEE_ADDR), SPUD_FEE, {}))); pay += SPUD_FEE; }
     // wallet inputs: largest plain ADA first until it covers everything + 6 ADA for fee / change
     const plain = utxos.filter((u) => u.plain && keyAddr(u.addr)).sort((a, b) => (b.lovelace > a.lovelace ? 1 : -1));
     const pure = plain.filter((u) => !Object.keys(u.assets).length);
@@ -679,7 +707,7 @@ const CG = (() => {
     if (tx.length + nWit * 103 > Number(params.maxTxSize || 16384)) throw new Error("too big");
     if (exMem > 16000000n || exSteps > 9500000000n) throw new Error("too big");
     return { txHex: hex(tx), bodyHex: hex(body), witDatumsHex: hex(witD), redeemersHex: hex(redeemers), auxHex: hex(aux),
-             fee, spent: pay, plan: plan.map((p) => ({ ref: p.l.txHash + "#" + p.l.index, fee: p.fee, total: p.total })) };
+             fee, spent: pay, spudFee: spudFee ? SPUD_FEE : 0n, plan: plan.map((p) => ({ ref: p.l.txHash + "#" + p.l.index, fee: p.fee, total: p.total })) };
   }
   /** WayUp shows price; the listing record pays price - max(2%, 1 ADA). */
   const payoutFor = (priceAda) => BigInt(Math.round((priceAda - Math.max(priceAda * 0.02, 1)) * 1e6));
@@ -691,7 +719,7 @@ const CG = (() => {
   /** What WayUp shows buyers for a record paying `payout` lovelace: payout / 0.98, or payout + 1 ADA when 2% < 1 ADA. */
   const shownPrice = (payout) => { const p = Number(payout) / 1e6; return p / 0.98 * 0.02 >= 1 ? p / 0.98 : p + 1; };
   const sellerOf = (addr) => { try { const b = bech32Decode(addr).bytes; return addrString(cat(new Uint8Array([0xe1]), b.slice(29, 57))).replace(/^addr/, "stake").slice(0, 14) + "..."; } catch (e) { return "?"; } };
-  return { POLICY, WAYUP_SCRIPT, datumPayout, shownPrice, sellerOf, hex, unhex, blake2b, bech32Decode, bech32Encode, addrBytes, addrString, enc, dec, parseUtxo, prepTraits, poolsOf,
+  return { POLICY, WAYUP_SCRIPT, SPUD_FEE_ADDR, SPUD_FEE, HOSKY_POLICY, HOSKY_NAME, WAIVE_HOSKY, hoskyHeld, datumPayout, shownPrice, sellerOf, hex, unhex, blake2b, bech32Decode, bech32Encode, addrBytes, addrString, enc, dec, parseUtxo, prepTraits, poolsOf,
            traitsFromMetadata, listingDatum, build, buildCancel, buildBuy, outRefHash, scriptDataHash, assemble, payoutFor, keyAddr };
 })();
 
@@ -818,6 +846,10 @@ function listWallets() {
 const listBoth = () => { listWallets(); $("swWallets").innerHTML = $("wallets").innerHTML; };
 setTimeout(listBoth, 500); setTimeout(listBoth, 2000);
 $("swWallets").addEventListener("click", (e) => { const n = e.target.closest("[data-w]")?.dataset.w; if (n) [...$("wallets").querySelectorAll("[data-w]")].find((b) => b.dataset.w === n)?.click(); });
+const listUn = () => { $("unWallets").innerHTML = $("wallets").innerHTML; };
+setTimeout(listUn, 600); setTimeout(listUn, 2100);
+$("unWallets").addEventListener("click", (e) => { const n = e.target.closest("[data-w]")?.dataset.w; if (n) [...$("wallets").querySelectorAll("[data-w]")].find((b) => b.dataset.w === n)?.click(); });
+new MutationObserver(() => { $("unWho").innerHTML = $("who").innerHTML; }).observe($("who"), { childList: true, subtree: true, characterData: true });
 $("wallets").addEventListener("click", async (e) => {
   const n = e.target.closest("[data-w]")?.dataset.w; if (!n) return;
   try {
@@ -849,8 +881,8 @@ async function load() {
     return { hex: h, serial, pools: [...ps].filter((p) => !RETIRED.includes(p)), unsure, noTraits: !Object.keys(tr).length, newTrait: r.unknown.length > 0 };
   }).sort((a, b) => a.serial - b.serial);
   $("who").innerHTML = `<span class="ok">Connected</span> - ${nfts.length} Cash Grab${nfts.length === 1 ? "" : "s"} in this wallet`;
-  for (const id of ["c2", "c3", "c4"]) $(id).classList.remove("off");
-  loadListings().catch(() => {});
+  for (const id of ["c2", "c3", "c4", "c6"]) $(id).classList.remove("off");
+  loadListings().catch((e) => { $("unlistMsg").innerHTML = `<span class="bad">Couldn't read your WayUp listings:</span> ${esc(e.message || e)}`; });
   swUpdate();
   render();
 }
@@ -952,13 +984,15 @@ let mode = "both";
 const SUB = { both: "Send one pool's Cash Grabs to another wallet and list the rest as WayUp bundles, in <b>one transaction you sign once</b>.",
   send: "Send every Cash Grab from the pools you pick to another wallet, in <b>one transaction</b>.",
   dump: "List your Cash Grabs as WayUp bundles of <b>one pool each</b>, all in <b>one transaction</b>.",
-  sweep: "Buy the cheapest Cash Grabs per match for one pool from WayUp, singles and bundles, in <b>one transaction</b>." };
+  sweep: "Buy the cheapest Cash Grabs per match for one pool from WayUp, singles and bundles, in <b>one transaction</b>.",
+  unlist: "Unlist your WayUp listings from <b>any collection</b> at once. HOSKY Cash Grabs are free; other collections cost <b>1 ADA</b> per unlist (free if you hold 1B HOSKY)." };
 function setMode() {
   const m = ({ "#sort-n-send": "send", "#pool-dumper": "dump", "#both": "both" })[location.hash]; if (m) mode = m;
-  $("ttl").firstChild.textContent = { both: "Sort n Send + Pool Dumper ", send: "Sort n Send ", dump: "Pool Dumper ", sweep: "Pool Sweeper " }[mode];
+  $("ttl").firstChild.textContent = { both: "Sort n Send + Pool Dumper ", send: "Sort n Send ", dump: "Pool Dumper ", sweep: "Pool Sweeper ", unlist: "Unlist All " }[mode];
   $("sub").innerHTML = SUB[mode];
   for (const a of $("modes").children) a.classList.toggle("on", a.getAttribute("href") === ({ send: "#sort-n-send", dump: "#pool-dumper", both: "#both" })[mode]);
-  $("c2").classList.toggle("hide", mode === "dump" || mode === "sweep"); $("c3").classList.toggle("hide", mode === "send" || mode === "sweep"); $("dumpRow").classList.toggle("hide", mode === "dump");
+  const un = mode === "unlist";
+  $("c2").classList.toggle("hide", mode === "dump" || mode === "sweep" || un); $("c3").classList.toggle("hide", mode === "send" || mode === "sweep" || un); $("dumpRow").classList.toggle("hide", mode === "dump");
 
   $("n2").textContent = $("n2b").textContent = 2; $("n3").textContent = mode === "dump" ? 2 : 3; $("n4").textContent = mode === "both" ? 4 : 3;
   render();
@@ -1168,24 +1202,71 @@ function render() {
   timer = setTimeout(() => prepare(p, my).catch((e) => { if (my === ver) $("msg").innerHTML = `<span class="bad">Can't build it:</span> ${esc(e.message || e)}`; }), 350);
 }
 
-// ---------- unlist all (cancel this wallet's WayUp listings)
-let myListings = [];
+// ---------- unlist all (cancel this wallet's WayUp listings) - Dec 15: any collection, pick which ones, fees
+// HOSKY Cash Grab listings: always free (unlisted in their own transaction). Other collections: 1 ADA to Spud's
+// Toolbox per transaction (Dec 15: no free tier). Holding 1B+ HOSKY waives every fee.
+let myListings = [], collSel = null;
+const isCG = (l) => Object.keys(l.assets).every((p) => p === CG.POLICY);
+const polOf = (l) => Object.keys(l.assets).find((p) => p !== CG.POLICY) || CG.POLICY;
+const MIGRATE = `<a href="https://www.wayup.io/" target="_blank" rel="noopener">Migrate on WayUp &#8599;</a> (connect your wallet there, open your profile, then <b>Migrate all</b> on the Listings tab)`;
+// Dec 15: one 1 ADA fee per "unlist all", however many transactions it takes. The fee covers exactly the listings that
+// were selected when it was paid; anything listed afterwards (new listing = new on-chain reference) pays again.
+const refOf = (l) => l.txHash + "#" + l.index;
+const paidKey = () => "toolbox.unlistPaid." + CG.hex(changeAddr.slice(29, 57));
+const paidSet = () => { try { const j = JSON.parse(localStorage.getItem(paidKey()) || "{}"); return Date.now() - (j.t || 0) < 86400e3 ? new Set(j.refs || []) : new Set(); } catch (e) { return new Set(); } };
+const feePaid = (ls) => { const p = paidSet(); return ls.length > 0 && ls.every((l) => p.has(refOf(l))); };
+const waived = () => CG.hoskyHeld(utxos) >= CG.WAIVE_HOSKY;
 async function kpost(ep, body) { const r = await fetch(KOIOS + "/" + ep, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error("chain data answered " + r.status); return r.json(); }
+function collName(pol, l) {
+  if (pol === CG.POLICY) return "HOSKY Cash Grab";
+  const n = Object.keys(l.assets[pol] || {})[0] || "";
+  let t = ""; try { t = new TextDecoder("utf-8", { fatal: true }).decode(CG.unhex(n.startsWith("000de140") ? n.slice(8) : n)); } catch (e) {}
+  t = t.replace(/[#\s_-]*\d+\s*$/, "").trim();
+  return /^[\x20-\x7e]{2,}$/.test(t) ? t : pol.slice(0, 8) + "...";
+}
 async function loadListings() {
   const stake = changeAddr.slice(29, 57); if ((changeAddr[0] >> 4) !== 0) return;
   const contract = CG.addrString(new Uint8Array([0x11, ...CG.unhex(CG.WAYUP_SCRIPT), ...stake]));
   const us = (await kpost("address_utxos", { _addresses: [contract], _extended: true })).filter((u) => u.datum_hash);
-  const ds = us.length ? await kpost("datum_info", { _datum_hashes: [...new Set(us.map((u) => u.datum_hash))] }) : [];
+  const hs = [...new Set(us.map((u) => u.datum_hash))]; let ds = [];
+  for (let i = 0; i < hs.length; i += 40) ds = ds.concat(await kpost("datum_info", { _datum_hashes: hs.slice(i, i + 40) }));
   const byH = Object.fromEntries(ds.filter((d) => d.bytes).map((d) => [d.datum_hash, d.bytes]));
   const own = "581c" + CG.hex(stake) + "ff";
   myListings = us.filter((u) => byH[u.datum_hash] && byH[u.datum_hash].endsWith(own)).map((u) => {
     const assets = {}; for (const a of u.asset_list || []) (assets[a.policy_id] = assets[a.policy_id] || {})[a.asset_name] = BigInt(a.quantity);
     return { txHash: u.tx_hash, index: u.tx_index, lovelace: BigInt(u.value), assets, datumHex: byH[u.datum_hash] };
   });
-  const nft = myListings.reduce((t, l) => t + Object.values(l.assets).reduce((a, m) => a + Object.keys(m).length, 0), 0);
-  $("listed").classList.toggle("hide", !myListings.length);
-  $("listedTxt").textContent = `${myListings.length} listing${myListings.length === 1 ? "" : "s"} on WayUp (${nft} NFT${nft === 1 ? "" : "s"})`;
+  collSel = null; drawListed();
+  if (!myListings.length) $("unlistMsg").innerHTML = `No WayUp listings found for this wallet. Listed on jpg.store? Those don't show here until WayUp moves them over: ${MIGRATE}.`;
 }
+function drawListed() {
+  $("listed").classList.toggle("hide", !myListings.length);
+  if (!myListings.length) return;
+  const by = new Map();
+  for (const l of myListings) { const p = polOf(l); if (!by.has(p)) by.set(p, { name: collName(p, l), n: 0 }); by.get(p).n++; }
+  if (!collSel) collSel = new Set();          // Dec 15: nothing picked until the user chooses
+  for (const p of [...collSel]) if (!by.has(p)) collSel.delete(p);
+  const cols = [...by.entries()].sort((a, b) => (a[0] === CG.POLICY ? -1 : b[0] === CG.POLICY ? 1 : b[1].n - a[1].n));
+  $("listedTxt").textContent = `${myListings.length} listing${myListings.length === 1 ? "" : "s"} on WayUp in ${by.size} collection${by.size === 1 ? "" : "s"}`;
+  $("colls").innerHTML = (by.size > 1 ? `<button class="chip${collSel.size === by.size ? " on" : ""}" data-c="*">All</button>` : "") +
+    cols.map(([p, c]) => `<button class="chip${collSel.has(p) ? " on" : ""}" data-c="${p}" aria-pressed="${collSel.has(p)}">${esc(c.name)}<small>${c.n}</small></button>`).join("");
+  const sel = chosenListings(), cg = sel.filter(isCG).length, other = sel.length - cg;
+  $("unlist").textContent = !sel.length ? "Pick collections above" : collSel.size === by.size ? "Unlist all" : `Unlist ${sel.length}`;
+  $("unlist").disabled = !sel.length;
+  $("unlistFee").innerHTML = !sel.length ? "Tap <b>All</b> or the collections you want to unlist." : (waived() ? `<span class="ok">No Spud's Toolbox fee</span> - you hold 1B+ HOSKY.`
+    : !other ? `<span class="ok">No Spud's Toolbox fee</span> - HOSKY Cash Grabs unlist free.`
+    : feePaid(sel.filter((l) => !isCG(l))) ? `<span class="ok">Spud's Toolbox fee already paid</span> for this unlist - the rest go free.`
+    : `Spud's Toolbox fee: <b>1 ADA</b>, once, for unlisting ${other} listing${other === 1 ? "" : "s"} from other collections${cg ? " (HOSKY Cash Grabs stay free)" : ""}. Free if you hold 1B HOSKY.`)
+    + `<br>Some listed on jpg.store? They only show here after you move them: ${MIGRATE}.`;
+}
+$("colls").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-c]")?.dataset.c; if (!c) return;
+  const all = [...new Set(myListings.map(polOf))];
+  if (c === "*") collSel = collSel.size === all.length ? new Set() : new Set(all);
+  else collSel.has(c) ? collSel.delete(c) : collSel.add(c);
+  drawListed();
+});
+function chosenListings() { return myListings.filter((l) => collSel && collSel.has(polOf(l))); }
 $("unlist").onclick = async () => {
   const m = $("unlistMsg"); $("unlist").disabled = true;
   try {
@@ -1194,19 +1275,31 @@ $("unlist").onclick = async () => {
     const pr = { feeA: c.txFeePerByte, feeB: c.txFeeFixed, coinsPerByte: c.utxoCostPerByte, maxTxSize: c.maxTxSize, costModelV2: c.costModels.PlutusV2,
       priceMem: c.executionUnitPrices.priceMemory, priceSteps: c.executionUnitPrices.priceSteps, refPerByte: c.minFeeRefScriptCostPerByte, colPct: c.collateralPercentage };
     const tip = Number((await (await fetch(KOIOS + "/tip")).json())[0].abs_slot);
-    let n = myListings.length, b = null;
-    while (n > 0 && !b) { try { b = CG.buildCancel({ listings: myListings.slice(0, n), utxos, changeAddr, params: pr, tipSlot: tip }); } catch (e) { if (e.message !== "too big") throw e; n = Math.floor(n * 0.8); } }
+    const sel = chosenListings(), cgL = sel.filter(isCG), other = sel.filter((l) => !isCG(l));
+    const group = cgL.length ? cgL : other, free = group === cgL || waived() || feePaid(other);   // HOSKY ones go first, in their own free transaction
+    const txLeft = (k) => Math.ceil(k / 20);
+    let n = group.length, b = null, spud = false;
+    while (n > 0 && !b) {
+      spud = !free;
+      try { b = CG.buildCancel({ listings: group.slice(0, n), utxos, changeAddr, params: pr, tipSlot: tip, spudFee: spud }); }
+      catch (e) { if (e.message !== "too big") throw e; n = Math.floor(n * 0.8); }
+    }
     if (!b) throw new Error("couldn't fit a listing in one transaction");
     m.textContent = "Checking it against WayUp's contract...";
     const ev = await kpost("ogmios", { jsonrpc: "2.0", method: "evaluateTransaction", params: { transaction: { cbor: b.txHex } } });
     if (!ev.result) throw new Error("WayUp's contract would reject this, so nothing was sent. " + JSON.stringify(ev.error || ev).slice(0, 160));
-    m.textContent = `Unlisting ${n} listing${n === 1 ? "" : "s"} - network fee ${(Number(b.fee) / 1e6).toFixed(2)} ADA + 1 ADA WayUp fee. Approve in your wallet...`;
+    const total = 1 + txLeft(cgL.length - (group === cgL ? n : 0)) + txLeft(other.length - (group === other ? n : 0));
+    m.textContent = `${total > 1 ? `Transaction 1 of about ${total}: u` : "U"}nlisting ${n} listing${n === 1 ? "" : "s"} - network fee ${(Number(b.fee) / 1e6).toFixed(2)} ADA + 1 ADA WayUp fee${spud ? " + 1 ADA Spud's Toolbox fee" : ""}. Approve in your wallet...`;
     const w = await api.signTx(b.txHex, true);
     const id = await api.submitTx(CG.assemble(b, w));
-    m.innerHTML = `<span class="ok">Unlisted ${n}.</span> <a href="https://cardanoscan.io/transaction/${esc(id)}" target="_blank" rel="noopener">${esc(id.slice(0, 16))}...</a>${n < myListings.length ? `\n${myListings.length - n} left - press Unlist all again in a minute.` : ""}\nThey're back in your wallet in a minute or two; reconnect to see them.`;
-    myListings = myListings.slice(n); $("listedTxt").textContent = myListings.length ? `${myListings.length} still listed` : "All unlisted";
+    if (spud) try { localStorage.setItem(paidKey(), JSON.stringify({ t: Date.now(), refs: other.map(refOf) })); } catch (e) {}
+    const done = new Set(group.slice(0, n));
+    myListings = myListings.filter((l) => !done.has(l));
+    const left = chosenListings().length;
+    m.innerHTML = `<span class="ok">Unlisted ${n}.</span> <a href="https://cardanoscan.io/transaction/${esc(id)}" target="_blank" rel="noopener">${esc(id.slice(0, 16))}...</a>${left ? `\n${left} left - press the button again in a minute (your wallet needs the last transaction to settle first).` : ""}\nThey're back in your wallet in a minute or two; reconnect to see them.`;
+    drawListed();
   } catch (e) { m.innerHTML = `<span class="bad">Stopped:</span> ${esc(e.info || e.message || JSON.stringify(e))}`; }
-  $("unlist").disabled = !myListings.length;
+  $("unlist").disabled = !chosenListings().length;
 };
 
 async function prepare(p, my) {
