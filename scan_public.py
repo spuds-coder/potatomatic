@@ -105,6 +105,8 @@ def slim(address, datum, asset_hexes, traits, u=None):
     extra = {}
     if u:
         extra = {"ref": f"{u['tx_hash']}#{u['tx_index']}", "lv": u.get("value"), "dh": u.get("datum_hash"), "m": u.get("m", "w")}
+        if DBYTES.get(u.get("datum_hash")):
+            extra["db"] = DBYTES[u["datum_hash"]]               # the page can't look these up on Koios
     return {"address": address, **extra,
             "datum": {"fields": [{"list": [{"fields": [None, {"int": pay}]}]}]},
             "assets": [{"hex": h, "md": {bytes.fromhex(h).decode("utf-8", "replace"): traits.get(h, {})}} for h in asset_hexes]}
@@ -146,6 +148,7 @@ def update_rewards():
 
 
 REW = {}
+DBYTES = {}
 
 
 def write(listings):
@@ -190,6 +193,78 @@ def jpg2_rows(kpost_fn, kget_fn, log=print):
     return rows
 
 
+def pd_json(b, i=0):
+    """Plutus-data CBOR -> Koios-style JSON ({constructor, fields} / {list} / {map} / {bytes} / {int})."""
+    ib = b[i]; i += 1; mt, ai = ib >> 5, ib & 31
+    def arg():
+        nonlocal i
+        if ai < 24:
+            return ai
+        sz = {24: 1, 25: 2, 26: 4, 27: 8}[ai]; v = int.from_bytes(b[i:i + sz], "big"); i += sz; return v
+    if mt == 6:
+        t = arg(); inner, i = pd_json(b, i)
+        if t == 102:
+            return {"constructor": inner["list"][0]["int"], "fields": inner["list"][1]["list"]}, i
+        if t in (2, 3):
+            n = int(inner["bytes"], 16) if inner["bytes"] else 0
+            return {"int": n if t == 2 else -1 - n}, i
+        return {"constructor": t - 121 if t < 1280 else t - 1280 + 7, "fields": inner["list"]}, i
+    if mt == 4:
+        a = []
+        if ai == 31:
+            while b[i] != 0xff:
+                x, i = pd_json(b, i); a.append(x)
+            return {"list": a}, i + 1
+        for _ in range(arg()):
+            x, i = pd_json(b, i); a.append(x)
+        return {"list": a}, i
+    if mt == 5:
+        m = []
+        if ai == 31:
+            while b[i] != 0xff:
+                k, i = pd_json(b, i); v, i = pd_json(b, i); m.append({"k": k, "v": v})
+            return {"map": m}, i + 1
+        for _ in range(arg()):
+            k, i = pd_json(b, i); v, i = pd_json(b, i); m.append({"k": k, "v": v})
+        return {"map": m}, i
+    if mt == 2:
+        if ai == 31:
+            out = b""
+            while b[i] != 0xff:
+                x, i = pd_json(b, i); out += bytes.fromhex(x["bytes"])
+            return {"bytes": out.hex()}, i + 1
+        n = arg(); return {"bytes": b[i:i + n].hex()}, i + n
+    if mt == 0:
+        return {"int": arg()}, i
+    if mt == 1:
+        return {"int": -1 - arg()}, i
+    raise ValueError("not plutus data")
+
+
+def datums_from_metadata(kpost_fn, want):
+    """Dec 16: jpg.store often keeps a listing's datum only in the listing tx's metadata (hex in 64-char chunks,
+    several datums joined by ','), so Koios' datum_info doesn't know it. want = {datum_hash: listing_tx_hash}.
+    Returns {datum_hash: (hex, json)} - only datums whose blake2b-256 matches the hash on chain."""
+    import hashlib
+    found, txs = {}, sorted(set(want.values()))
+    for i in range(0, len(txs), 25):
+        for t in kpost_fn("tx_metadata", {"_tx_hashes": txs[i:i + 25]}):
+            md = t.get("metadata") or {}
+            keys = sorted((k for k in md if str(k).isdigit() and str(k) != "30" and isinstance(md[k], str)), key=int)
+            for part in "".join(md[k] for k in keys).split(","):
+                try:
+                    raw = bytes.fromhex(part.strip())
+                except ValueError:
+                    continue
+                h = hashlib.blake2b(raw, digest_size=32).hexdigest()
+                if h in want and h not in found:
+                    try:
+                        found[h] = (raw.hex(), pd_json(raw)[0])
+                    except Exception:  # noqa: BLE001
+                        pass
+    return found
+
+
 def scan():
     # Dec 7: ask for the WayUp contract's UTxOs that hold a cash grab directly (about 6 s). The old holder-list
     # query timed out on the free service.
@@ -229,6 +304,14 @@ def scan():
         traits = json.load(open(CACHE))
     except Exception:  # noqa: BLE001
         traits = {}
+    miss = {u["datum_hash"]: u["tx_hash"] for u in rows if u.get("m") in ("j2", "j3") and u.get("datum_hash") and not datums.get(u["datum_hash"])}
+    if miss:                                                 # Dec 16: jpg.store datums kept in tx metadata
+        try:
+            for h, (hx, js) in datums_from_metadata(kpost, miss).items():
+                datums[h] = js; DBYTES[h] = hx
+            print(f"jpg.store prices from metadata: {len(DBYTES)}/{len(miss)}")
+        except Exception as e:  # noqa: BLE001
+            print("jpg.store metadata prices skipped:", str(e)[:120])
     names = sorted({a["asset_name"] for u in rows for a in u["asset_list"] if a["policy_id"] == POLICY})
     todo = [n for n in names if n not in traits]
     print(f"{len(names)} listed cash grabs, {len(todo)} need traits looked up")

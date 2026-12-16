@@ -656,6 +656,27 @@ const CG = (() => {
   const JPG2_REF_BYTES = 2561n;
   const isJpg = (l) => l.kind === "jpg3";
   const isJpg2 = (l) => l.kind === "jpg2";
+  /** Plutus-data CBOR bytes -> Koios-style JSON (for jpg.store datums that only live in tx metadata). */
+  function pdJson(b) {
+    const go = (i) => {
+      const ib = b[i++], mt = ib >> 5, ai = ib & 31;
+      const arg = () => { if (ai < 24) return BigInt(ai); const sz = { 24: 1, 25: 2, 26: 4, 27: 8 }[ai]; let v = 0n; for (let k = 0; k < sz; k++) v = (v << 8n) | BigInt(b[i++]); return v; };
+      if (mt === 6) { const t = Number(arg()); const [x, j] = go(i);
+        if (t === 102) return [{ constructor: Number(x.list[0].int), fields: x.list[1].list }, j];
+        if (t === 2 || t === 3) { const n = x.bytes ? BigInt("0x" + x.bytes) : 0n; return [{ int: String(t === 2 ? n : -1n - n) }, j]; }
+        return [{ constructor: t < 1280 ? t - 121 : t - 1280 + 7, fields: x.list }, j]; }
+      if (mt === 4 || mt === 5) { const a = [];
+        const one = () => { if (mt === 4) { const r = go(i); a.push(r[0]); i = r[1]; } else { const k = go(i); const v = go(k[1]); a.push({ k: k[0], v: v[0] }); i = v[1]; } };
+        if (ai === 31) { while (b[i] !== 0xff) one(); i++; } else { const n = arg(); for (let k = 0n; k < n; k++) one(); }
+        return [mt === 4 ? { list: a } : { map: a }, i]; }
+      if (mt === 2) { if (ai === 31) { let h = ""; while (b[i] !== 0xff) { const r = go(i); h += r[0].bytes; i = r[1]; } return [{ bytes: h }, i + 1]; }
+        const n = Number(arg()); return [{ bytes: hex(b.slice(i, i + n)) }, i + n]; }
+      if (mt === 0) return [{ int: String(arg()) }, i];
+      if (mt === 1) return [{ int: String(-1n - arg()) }, i];
+      throw new Error("not plutus data");
+    };
+    return go(0)[0];
+  }
   /** v2 datum JSON -> [{ab, amt}] (ADA-only payouts) or null. */
   function jpg2Payouts(d) {
     try {
@@ -807,7 +828,7 @@ const CG = (() => {
   const shownPrice = (payout) => { const p = Number(payout) / 1e6; return p / 0.98 * 0.02 >= 1 ? p / 0.98 : p + 1; };
   const sellerOf = (addr) => { try { const b = bech32Decode(addr).bytes; return addrString(cat(new Uint8Array([0xe1]), b.slice(29, 57))).replace(/^addr/, "stake").slice(0, 14) + "..."; } catch (e) { return "?"; } };
   return { POLICY, WAYUP_SCRIPT, SPUD_FEE_ADDR, SPUD_FEE, HOSKY_POLICY, HOSKY_NAME, WAIVE_HOSKY, hoskyHeld, datumPayout, shownPrice, sellerOf, hex, unhex, blake2b, bech32Decode, bech32Encode, addrBytes, addrString, enc, dec, parseUtxo, prepTraits, poolsOf,
-           traitsFromMetadata, listingDatum, build, buildCancel, buildBuy, exFromEval, listingCost, JPG3_SCRIPT, JPG2_SCRIPT, outRefHash, scriptDataHash, assemble, payoutFor, keyAddr };
+           traitsFromMetadata, listingDatum, build, buildCancel, buildBuy, exFromEval, listingCost, pdJson, JPG3_SCRIPT, JPG2_SCRIPT, outRefHash, scriptDataHash, assemble, payoutFor, keyAddr };
 })();
 
 
@@ -837,7 +858,7 @@ function load(j) {
       const tr = CG.traitsFromMetadata(a.md, a.hex); return { serial, hex: a.hex, ...fixPools(CG.poolsOf(tr, T, serial)), known: !!Object.keys(tr).length }; });
     const pay = CG.datumPayout(u.datum);
     const kind = u.m === "j3" ? "jpg3" : u.m === "j2" ? "jpg2" : "wayup";   // Dec 16: WayUp + both jpg.store contracts
-    return { seller: kind === "wayup" ? CG.sellerOf(u.address) : "on jpg.store", address: u.address, payout: pay == null ? null : pay.toString(), items, kind, jpg: kind !== "wayup", ref: u.ref || "", lv: u.lv, dh: u.dh || "",
+    return { seller: kind === "wayup" ? CG.sellerOf(u.address) : "on jpg.store", address: u.address, payout: pay == null ? null : pay.toString(), items, kind, jpg: kind !== "wayup", ref: u.ref || "", lv: u.lv, dh: u.dh || "", db: u.db || "",
              price: pay == null ? null : kind === "wayup" ? CG.shownPrice(pay) : Number(CG.listingCost(pay, kind)) / 1e6 };
   }).filter((l) => l.price != null);
 }
@@ -1163,11 +1184,13 @@ $("swGo").onclick = async () => {
       }
     }
     if (jPick.length) {                                  // jpg.store (both contracts): refs from the scan; sold ones drop out at the contract check below
-      const hashes = [...new Set(jPick.map((x) => x.l.dh).filter(Boolean))];
+      const hashes = [...new Set(jPick.filter((x) => !x.l.db).map((x) => x.l.dh).filter(Boolean))];
       const ds = hashes.length ? await kpost("datum_info", { _datum_hashes: hashes }) : [];
       const byH = Object.fromEntries(ds.map((d) => [d.datum_hash, d]));
       for (const x of jPick) {
-        const d = byH[x.l.dh], [h, i] = x.l.ref.split("#");
+        // jpg.store often keeps the datum only in the listing's metadata: the scan carries it (db), checked against the on-chain hash here
+        const own = x.l.db && CG.hex(CG.blake2b(CG.unhex(x.l.db))) === x.l.dh ? { bytes: x.l.db, value: CG.pdJson(CG.unhex(x.l.db)) } : null;
+        const d = byH[x.l.dh] || own, [h, i] = x.l.ref.split("#");
         if (!d || !d.bytes || !h || CG.datumPayout(d.value) !== BigInt(x.l.payout)) continue;
         L.push({ txHash: h, index: +i, lovelace: BigInt(x.l.lv), assets: { [CG.POLICY]: Object.fromEntries(x.l.items.map((it) => [it.hex, 1n])) },
                  datumHex: d.bytes, datumJson: d.value, x, kind: x.l.kind });
