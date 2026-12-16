@@ -271,6 +271,7 @@ progress{width:100%;height:10px}
 <section class="card apr" id="semi-useless-data" aria-label="Rug pool APR">
   <h2>Semi useless data: rug pool APR and floors</h2>
   <p class="mute" id="aprmeta" style="margin-top:0">Loading...</p>
+  <div class="chips" id="aprmode" style="margin:0 0 8px"></div>
   <div id="aprtab"></div>
   <p class="mute" style="margin-bottom:0">How it's worked out: each pool's $HOSKY per Cash Grab per epoch (from hosky.io) x the $HOSKY price in ADA x 73 epochs a year, divided by what the Cash Grab costs on WayUp right now.
   Each row adds up left to right, all priced at the cheapest single with that pool's traits:
@@ -898,9 +899,11 @@ async function loadApr() {
     for (const l of singles) for (const p of l.items[0].pools) if (!FLOORS[p] || l.price < FLOORS[p]) FLOORS[p] = l.price;
     renderMFilt();
     const rw = Object.assign({}, j.rewards || {});
+    let proj = null;
     try {                                      // rewards.json = rates pushed from the PC each epoch (newer wins)
       const pr = await (await fetch("rewards.json?" + Date.now())).json();
       if (pr && pr.pools && (!rw.epoch || pr.epoch >= rw.epoch)) Object.assign(rw, { epoch: pr.epoch, pools: pr.pools, updated: pr.updated, estimate: !!pr.estimate });
+      if (pr && pr.projected && pr.projected.pools && pr.projected.epoch > (rw.epoch || 0)) proj = pr.projected;   // Dec 16: live projection
     } catch (e) {}
     if (!rw.pools || !Object.keys(rw.pools).length || !rw.hosky_usd) { $("aprmeta").textContent = "Rug pool rates aren't available yet."; return; }
     const floor = Math.min(...singles.map((l) => l.price));
@@ -908,24 +911,37 @@ async function loadApr() {
     const pct = (hosky, cost) => cost ? (hosky * hoskyAda * perYear / cost * 100) : null;
     const f = (v) => v == null ? "-" : (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + "%";
     const fp = (v) => v == null ? "-" : "+" + f(v);       // APR a bonus adds on top of the plain APR
-    const rows = Object.entries(rw.pools).filter(([name]) => !RETIRED.includes(name)).map(([name, r]) => {
-      const nft = r.hosky_per_nft_unit * 100;                       // what hosky.io shows as /NFT
-      const ms = singles.filter((l) => l.items[0].pools.includes(name));
-      const mfloor = ms.length ? Math.min(...ms.map((l) => l.price)) : null;
-      const bund = mk.filter((l) => l.items.length > 1).map((l) => ({ n: l.items.filter((it) => it.pools.includes(name)).length, price: l.price }))
-        .filter((x) => x.n).map((x) => x.price / x.n);
-      const bfloor = bund.length ? Math.min(...bund) : null;
-      const listed = mk.reduce((t, l) => t + l.items.filter((it) => it.pools.includes(name)).length, 0);
-      return { name, ada: r.hosky_per_ada * hoskyAda * perYear * 100, nft, mfloor, bfloor, listed,
-               plain: nft ? pct(nft, floor) : null, match: nft && mfloor ? pct(nft * 2, mfloor) : null,
-               shitty: nft ? pct(nft * SH, floor) : null, loyal: nft ? pct(nft * 2, floor) : null, ms4: nft && mfloor ? pct(nft * 2 * SH, mfloor) : null,
-               all3: nft && mfloor ? pct(nft * 2 * SH * 2, mfloor) : null,
-               b: nft && mfloor ? pct(nft, mfloor) : null };   // plain APR at the matching floor: steps add up to All 4
-    }).sort((a, b) => (b.all3 ?? -1) - (a.all3 ?? -1));
-    const top = Math.max(...rows.map((r) => r.all3 ?? -1));
-    $("aprtab").innerHTML = `<table><thead><tr><th>Pool</th><th>ADA stake APR</th><th>$HOSKY per CG / epoch</th><th>Plain CG APR</th><th>+ Matching traits (x2)</th><th>+ S#!tty NFT (x1.5)</th><th>+ Loyalty, 5 epochs (x2)</th><th>= All 4 APR</th><th>Floor (single)</th><th>Best bundle, per match</th><th>Listed</th></tr></thead><tbody>` +
-      rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${f(r.ada)}</td><td>${r.nft ? Math.round(r.nft).toLocaleString() : "ADA only"}</td><td>${f(r.b)}</td><td>${fp(r.b == null ? null : r.b)}</td><td>${fp(r.b == null ? null : r.b)}</td><td>${fp(r.b == null ? null : r.b * 3)}</td><td class="${r.all3 === top ? "best" : ""}">${f(r.all3)}</td><td>${r.mfloor ? r.mfloor.toFixed(1) + " ADA" : (r.nft ? "none" : "-")}</td><td>${r.bfloor ? r.bfloor.toFixed(1) + " ADA" : (r.nft ? "none" : "-")}</td><td>${r.nft ? r.listed : "-"}</td></tr>`).join("") + "</tbody></table>";
-    $("aprmeta").textContent = `Epoch ${rw.epoch}${rw.estimate ? " (estimated from on-chain data until hosky.io's own numbers are in)" : ""} · $HOSKY ${(hoskyAda * 1e6).toFixed(4)} ADA per million · cheapest single on WayUp ${floor.toFixed(1)} ADA · rates checked ${rw.updated || ""}, listings ${j.scanned}`;
+    const draw = (pools, isProj) => {
+      const rows = Object.entries(pools).filter(([name]) => !RETIRED.includes(name)).map(([name, r]) => {
+        const nft = r.hosky_per_nft_unit * 100;                       // what hosky.io shows as /NFT
+        const ms = singles.filter((l) => l.items[0].pools.includes(name));
+        const mfloor = ms.length ? Math.min(...ms.map((l) => l.price)) : null;
+        const bund = mk.filter((l) => l.items.length > 1).map((l) => ({ n: l.items.filter((it) => it.pools.includes(name)).length, price: l.price }))
+          .filter((x) => x.n).map((x) => x.price / x.n);
+        const bfloor = bund.length ? Math.min(...bund) : null;
+        const listed = mk.reduce((t, l) => t + l.items.filter((it) => it.pools.includes(name)).length, 0);
+        return { name, ada: r.hosky_per_ada * hoskyAda * perYear * 100, nft, mfloor, bfloor, listed,
+                 plain: nft ? pct(nft, floor) : null, match: nft && mfloor ? pct(nft * 2, mfloor) : null,
+                 shitty: nft ? pct(nft * SH, floor) : null, loyal: nft ? pct(nft * 2, floor) : null, ms4: nft && mfloor ? pct(nft * 2 * SH, mfloor) : null,
+                 all3: nft && mfloor ? pct(nft * 2 * SH * 2, mfloor) : null,
+                 b: nft && mfloor ? pct(nft, mfloor) : null };   // plain APR at the matching floor: steps add up to All 4
+      }).sort((a, b) => (b.all3 ?? -1) - (a.all3 ?? -1));
+      const top = Math.max(...rows.map((r) => r.all3 ?? -1));
+      $("aprtab").innerHTML = `<table><thead><tr><th>Pool</th><th>ADA stake APR</th><th>$HOSKY per CG / epoch</th><th>Plain CG APR</th><th>+ Matching traits (x2)</th><th>+ S#!tty NFT (x1.5)</th><th>+ Loyalty, 5 epochs (x2)</th><th>= All 4 APR</th><th>Floor (single)</th><th>Best bundle, per match</th><th>Listed</th></tr></thead><tbody>` +
+        rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${f(r.ada)}</td><td>${r.nft ? Math.round(r.nft).toLocaleString() : "ADA only"}</td><td>${f(r.b)}</td><td>${fp(r.b == null ? null : r.b)}</td><td>${fp(r.b == null ? null : r.b)}</td><td>${fp(r.b == null ? null : r.b * 3)}</td><td class="${r.all3 === top ? "best" : ""}">${f(r.all3)}</td><td>${r.mfloor ? r.mfloor.toFixed(1) + " ADA" : (r.nft ? "none" : "-")}</td><td>${r.bfloor ? r.bfloor.toFixed(1) + " ADA" : (r.nft ? "none" : "-")}</td><td>${r.nft ? r.listed : "-"}</td></tr>`).join("") + "</tbody></table>";
+      const tail = `$HOSKY ${(hoskyAda * 1e6).toFixed(4)} ADA per million · cheapest single listed ${floor.toFixed(1)} ADA · listings ${j.scanned}`;
+      $("aprmeta").textContent = isProj
+        ? `Epoch ${proj.epoch} projected from who is in each pool right now - moves as people join or leave, locks in at the epoch change · updated ${proj.updated} · ${tail}`
+        : `Epoch ${rw.epoch}${rw.estimate ? " (estimated from on-chain data until hosky.io's own numbers are in)" : ""} · rates checked ${rw.updated || ""} · ${tail}`;
+    };
+    let mode = "paid";
+    const modes = () => {
+      $("aprmode").innerHTML = proj ? [["paid", `Epoch ${rw.epoch} (last snapshot)`], ["proj", `Epoch ${proj.epoch} projected (live)`]]
+        .map(([k, t]) => `<button class="chip${mode === k ? " on" : ""}" data-k="${k}">${esc(t)}</button>`).join("") : "";
+      draw(mode === "proj" ? proj.pools : rw.pools, mode === "proj");
+    };
+    $("aprmode").onclick = (e) => { const k = e.target.closest("[data-k]")?.dataset.k; if (k) { mode = k; modes(); } };
+    modes();
   } catch (e) { $("aprmeta").textContent = "Couldn't load the rug pool rates: " + (e.message || e); }
 }
 document.querySelectorAll("#menu nav a").forEach((a) => a.addEventListener("click", () => { $("menu").open = false; }));
