@@ -202,6 +202,8 @@ progress{width:100%;height:10px}
    <div class="hd"><h2><span class="n" id="n2">2</span>Sort n Send</h2><button class="mini" id="multiBtn">&#128260; Send to many wallets</button></div>
    <div class="mute">Pools to send (WEED counts as BONE):</div>
    <div class="chips" id="sendPools"></div>
+   <div class="mute" style="margin-top:8px">Don't send ones that are also <span class="mute">(they stay in your wallet)</span>:</div>
+   <div class="chips" id="exclPools"></div>
    <label class="f" for="to">Send them to</label>
    <input class="addr" id="to" placeholder="addr1q... or $handle" spellcheck="false" autocomplete="off">
    <div class="mute" id="toNote"></div>
@@ -842,9 +844,9 @@ const MERGE = { WEED: "BONE" }, RETIRED = ["WEED"];       // Dec 8: WEED rug poo
 const T = CG.prepTraits(TRAITS), POOLS = TRAITS.pools.filter((p) => !RETIRED.includes(p));
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-let cfg = { send: ["BONE"], to: "", size: 10, price: 90, keep: [], loose: false, dumper: false, small: true, suggest: true, multi: false, extra: [], contacts: [] };
+let cfg = { send: ["BONE"], to: "", size: 10, price: 90, keep: [], excl: [], loose: false, dumper: false, small: true, suggest: true, multi: false, extra: [], contacts: [] };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem("toolbox.sortnsend") || "{}")); } catch (e) {}
-cfg.send = cfg.send.filter((p) => POOLS.includes(p)); cfg.extra = (cfg.extra || []).map((r) => ({ pools: (r.pools || []).filter((p) => POOLS.includes(p)), to: r.to || "" })); cfg.keep = cfg.keep.filter((p) => POOLS.includes(p));
+cfg.send = cfg.send.filter((p) => POOLS.includes(p)); cfg.extra = (cfg.extra || []).map((r) => ({ pools: (r.pools || []).filter((p) => POOLS.includes(p)), to: r.to || "" })); cfg.keep = cfg.keep.filter((p) => POOLS.includes(p)); cfg.excl = (cfg.excl || []).filter((p) => POOLS.includes(p));
 const save = () => { try { localStorage.setItem("toolbox.sortnsend", JSON.stringify(cfg)); } catch (e) {} };
 let api = null, changeAddr = null, utxos = [], nfts = [], built = null, ver = 0, timer = null;
 
@@ -952,6 +954,7 @@ $("routes").addEventListener("click", (e) => {
 });
 $("routes").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.name != null) document.querySelector(`[data-ok="${e.target.dataset.name}"]`).click(); });
 $("routes").addEventListener("input", (e) => { const i = e.target.dataset.to; if (i != null) { R_AT(+i).to = e.target.value.trim(); save(); render(); } });
+$("exclPools").onclick = (e) => { const p = e.target.closest("[data-p]")?.dataset.p; if (!p) return; cfg.excl = cfg.excl.includes(p) ? cfg.excl.filter((x) => x !== p) : cfg.excl.concat(p); save(); render(); };
 $("keepPools").onclick = (e) => { const p = e.target.closest("[data-p]")?.dataset.p; if (!p) return; cfg.keep = cfg.keep.includes(p) ? cfg.keep.filter((x) => x !== p) : cfg.keep.concat(p); save(); render(); };
 $("suggest").checked = cfg.suggest; $("suggest").onchange = () => { cfg.suggest = $("suggest").checked; save(); render(); };
 $("small").checked = cfg.small; $("small").onchange = () => { cfg.small = $("small").checked; save(); render(); };
@@ -1108,7 +1111,9 @@ function plan() {
   const send = [], keep = [], check = [], cand = [], waiting = [];
   const sendTo = rts.map((r) => ({ to: r.to, pools: r.pools, ok: toOk(r.to) === "ok", items: [] }));
   for (const n of nfts) {
-    if (n.noTraits || (n.newTrait && !cfg.loose) || n.unsure.some((p) => sendPools.includes(p) || cfg.keep.includes(p))) check.push(n);
+    const excl = sendPools.length ? cfg.excl.filter((p) => !sendPools.includes(p)) : [];
+    if (n.noTraits || (n.newTrait && !cfg.loose) || n.unsure.some((p) => sendPools.includes(p) || cfg.keep.includes(p) || excl.includes(p))) check.push(n);
+    else if (excl.length && n.pools.some((p) => sendPools.includes(p)) && n.pools.some((p) => excl.includes(p))) keep.push(n);   // Dec 15: "don't send ones that are also X"
     else if (sendPools.length && n.pools.some((p) => sendPools.includes(p))) {
       const r = sendTo.find((x) => n.pools.some((p) => x.pools.includes(p)));
       if (r.ok) { r.items.push(n); send.push(n); } else { keep.push(n); waiting.push(r); }
@@ -1186,6 +1191,7 @@ function noteFor(raw) {
 }
 function render() {
   chips("sendPools", cfg.send); chips("keepPools", cfg.keep);
+  $("exclPools").innerHTML = POOLS.filter((p) => !cfg.send.includes(p)).map((p) => `<button class="chip${cfg.excl.includes(p) ? " on" : ""}" data-p="${p}">${p}</button>`).join("");
   $("toNote").innerHTML = noteFor(cfg.to);
   if (cfg.multi) routes().forEach((r, i) => {
     const box = document.querySelector(`[data-chips="${i}"]`); if (!box) return;
