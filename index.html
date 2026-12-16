@@ -637,30 +637,86 @@ const CG = (() => {
     const hdr = (pScript ? (sScript ? 0x30 : 0x10) : (sScript ? 0x20 : 0x00)) | 1;
     return cat(new Uint8Array([hdr]), ph, sh);
   }
-  /** listings: [{txHash, index, lovelace, assets, datumHex, datumJson}]. Returns build() shape + redeemersHex + cost. */
+  // ---------- jpg.store v3 listings (decoded Dec 16 from WayUp's own mixed sweeps, e.g. tx 5514d8f8...): same shape as
+  // WayUp's - output[k] = jpg.store fee (payout total / 49, min 1.15508 ADA) to JPG_MKT with a datum of
+  // blake2b(TxOutRef as plutus data) INLINE, then the datum's payouts in order; redeemer Constr0[k]; PlutusV2 script by reference.
+  const JPG3_SCRIPT = "c727443d77df6cff95dca383994f4c3024d03ff56b02ecc22b0f3f65";
+  const JPG3_REF = ["1693c508b6132e89b932754d657d28b24068ff5ff1715fec36c010d4d6470b3d", 0];
+  const JPG3_REF_BYTES = 1673n;
+  const JPG3_MKT = "addr1xxzvcf02fs5e282qk3pmjkau2emtcsj5wrukxak3np90n2evjel5h55fgjcxgchp830r7h2l5msrlpt8262r3nvr8eksg6pw3p";
+  const JPG3_MIN_FEE = 1155080n;                       // what every small jpg.store sale pays (min-UTxO as jpg computes it)
+  // measured: 206,505 mem / 72.7M steps at k=0, 215,613 / 75.1M at k=3
+  const jpgEx = (k) => [BigInt(Math.ceil((207000 + 3100 * k) * 1.3)), BigInt(Math.ceil((73000000 + 800000 * k) * 1.3))];
+  // jpg.store v2 (older contract, decoded Dec 16 from buys 26314b57 / 7b0d44e8 / 988b8aa1): datum = Constr0[owner pkh,
+  // [Constr0[address, {policy: Constr0[0, {name: qty}]}]]]; redeemer Constr1[]; payouts (jpg fee + royalty included) go
+  // first in the outputs, listing by listing in reverse input order, each in datum order. No separate fee output.
+  // The first v2 input's script checks the whole sweep, so it is expensive: ~3.4M mem for 1 listing, +2.3M per extra.
+  const JPG2_SCRIPT = "9068a7a3f008803edac87af1619860f2cdcde40c26987325ace138ad";
+  const JPG2_REF = ["9a32459bd4ef6bbafdeb8cf3b909d0e3e2ec806e4cc6268529280b0fc1d06f5b", 0];
+  const JPG2_REF_BYTES = 2561n;
+  const isJpg = (l) => l.kind === "jpg3";
+  const isJpg2 = (l) => l.kind === "jpg2";
+  /** v2 datum JSON -> [{ab, amt}] (ADA-only payouts) or null. */
+  function jpg2Payouts(d) {
+    try {
+      return d.fields[1].list.map((p) => {
+        let amt = 0n;
+        for (const e of p.fields[1].map) { if (e.k.bytes !== "") return null.x; for (const f of e.v.fields[1].map) { if (f.k.bytes !== "") return null.x; amt += BigInt(f.v.int); } }
+        return { ab: pdAddr(p.fields[0]), amt };
+      });
+    } catch (e) { return null; }
+  }
+  /** What a listing costs the buyer in lovelace (payouts + marketplace fee), from its payout total. */
+  const listingCost = (total, kind, cpb = 4310n) => {
+    if (kind === "jpg2") return total;
+    if (kind === "jpg3") { const f = (total + 48n) / 49n; return total + (f > JPG3_MIN_FEE ? f : JPG3_MIN_FEE); }
+    const f = (total + 48n) / 49n, mn = (160n + 107n) * BigInt(cpb); return total + (f > mn ? f : mn);
+  };
+  /** listings: [{txHash, index, lovelace, assets, datumHex, datumJson, kind?: "wayup"|"jpg3"}].
+   *  ex: optional {k: [mem, steps]} from a previous evaluation. Returns build() shape + redeemersHex + cost. */
   function buildBuy({ listings, utxos, changeAddr, params, tipSlot, ex, spudFee = false }) {
     const cpb = BigInt(params.coinsPerByte), fa = BigInt(params.feeA), fb = BigInt(params.feeB), v2 = params.costModelV2;
     if (!v2 || !v2.length) throw new Error("couldn't read the chain's Plutus cost model - try again");
-    const exOf = (k) => (ex && ex[k]) || buyEx(k);
+    const v2s = listings.filter(isJpg2).sort(cmpIn), nV2 = BigInt(v2s.length);
+    const v2First = v2s.length ? v2s[0].txHash + "#" + v2s[0].index : "";
+    const exOf = (l, k) => { const r = l.txHash + "#" + l.index; if (ex && ex[r]) return ex[r];
+      if (isJpg2(l)) return r === v2First ? [(3500000n + 2400000n * (nV2 - 1n)) * 12n / 10n, (1000000000n + 140000000n * (nV2 - 1n)) * 12n / 10n] : [1050000n, 280000000n];
+      return isJpg(l) ? jpgEx(k) : buyEx(k); };
     const pm = BigInt(Math.round(params.priceMem * 1e7)), ps = BigInt(Math.round(params.priceSteps * 1e10));
-    const mkt = unhex(WAYUP_MKT_HEX);
-    // outputs per listing, in order
-    const outs = [], plan = [];
+    const mkt = unhex(WAYUP_MKT_HEX), jmkt = addrBytes(JPG3_MKT);
+    if (v2s.length && v2s.length !== listings.length) throw new Error("jpg.store's older listings need their own transaction");
+    const anyWay = listings.some((l) => !isJpg(l) && !isJpg2(l)), anyJpg = listings.some(isJpg), anyJpg2 = v2s.length > 0;
+    // outputs per listing, in order: jpg.store v2 payouts first (reverse input order), then WayUp / jpg v3 at their k
+    const outs = [], plan = [], extraDatums = [];
     let pay = 0n;
-    for (const l of listings) {
+    for (const l of v2s.slice().reverse()) {
+      const payouts = jpg2Payouts(l.datumJson);
+      if (!payouts) throw new Error("a jpg.store listing asks for tokens, not ADA - can't buy it here");
+      const total = payouts.reduce((s, p) => s + p.amt, 0n);
+      plan.push({ l, k: -1, fee: 0n, total });
+      for (const p of payouts) outs.push(enc(output(p.ab, p.amt, {})));
+      pay += total;
+    }
+    for (const l of listings.filter((x) => !isJpg2(x))) {
       const d = l.datumJson; const lst = d.fields[0].list;
       const payouts = lst.map((p) => ({ ab: pdAddr(p.fields[0]), amt: BigInt(p.fields[1].int) }));
       const total = payouts.reduce((s, p) => s + p.amt, 0n);
       const dat = outRefHash(l.txHash, l.index);
       let fee = (total + 48n) / 49n;
-      const minFee = (160n + BigInt(inlineDatumOut(mkt, 10000000n, dat).length)) * cpb;
-      if (fee < minFee) fee = minFee;
-      plan.push({ l, k: outs.length, fee, total });
-      outs.push(inlineDatumOut(mkt, fee, dat));
+      if (isJpg(l)) {
+        if (fee < JPG3_MIN_FEE) fee = JPG3_MIN_FEE;
+        plan.push({ l, k: outs.length, fee, total });
+        outs.push(inlineDatumOut(jmkt, fee, dat));      // inline datum, same as WayUp's (checked against tx 688b172d...)
+      } else {
+        const minFee = (160n + BigInt(inlineDatumOut(mkt, 10000000n, dat).length)) * cpb;
+        if (fee < minFee) fee = minFee;
+        plan.push({ l, k: outs.length, fee, total });
+        outs.push(inlineDatumOut(mkt, fee, dat));
+      }
       for (const p of payouts) outs.push(enc(output(p.ab, p.amt, {})));
       pay += fee + total;
     }
-    outs.push(enc(output(unhex(WAYUP_FEE_ADDR_HEX), WAYUP_FEE, {}))); pay += WAYUP_FEE;
+    if (anyWay) { outs.push(enc(output(unhex(WAYUP_FEE_ADDR_HEX), WAYUP_FEE, {}))); pay += WAYUP_FEE; }
     if (spudFee) { outs.push(enc(output(addrBytes(SPUD_FEE_ADDR), SPUD_FEE, {}))); pay += SPUD_FEE; }
     // wallet inputs: largest plain ADA first until it covers everything + 6 ADA for fee / change
     const plain = utxos.filter((u) => u.plain && keyAddr(u.addr)).sort((a, b) => (b.lovelace > a.lovelace ? 1 : -1));
@@ -675,12 +731,15 @@ const CG = (() => {
     const wallet = chosen.map((u) => ({ ...u, script: false }));
     const ins = listings.map((l) => ({ ...l, script: true })).concat(wallet).sort(cmpIn);
     const byRef = new Map(plan.map((p) => [p.l.txHash + "#" + p.l.index, p]));
-    const red = [];
+    const red = [], redK = [];
     let exMem = 0n, exSteps = 0n;
-    ins.forEach((u, i) => { if (u.script) { const k = byRef.get(u.txHash + "#" + u.index).k, e = exOf(k); exMem += e[0]; exSteps += e[1];
-      red.push(cat(enc([0n, BigInt(i)]), new Uint8Array([0x82]), constr0(enc(BigInt(k))), enc(e))); } });
+    ins.forEach((u, i) => { if (u.script) { const r = u.txHash + "#" + u.index, k = byRef.get(r).k, e = exOf(u, k); exMem += e[0]; exSteps += e[1];
+      redK.push([i, r]);
+      const rd = isJpg2(u) ? new Uint8Array([0xd8, 0x7a, 0x80]) : constr0(enc(BigInt(k)));   // v2: Constr1[]; WayUp / v3: Constr0[k]
+      red.push(cat(enc([0n, BigInt(i)]), new Uint8Array([0x82]), rd, enc(e))); } });
     const redeemers = cat(head(5, red.length), ...red);
     const datSeen = new Map(); for (const l of listings) datSeen.set(l.datumHex, unhex(l.datumHex));
+    for (const d of extraDatums) datSeen.set(hex(d), d);
     const witD = cat(new Uint8Array([0xd9, 0x01, 0x02, 0x9f]), ...datSeen.values(), new Uint8Array([0xff]));
     const sdh = scriptDataHash(redeemers, witD, v2);
     const aux = unhex(AUX_HEX);
@@ -695,7 +754,12 @@ const CG = (() => {
     const lastG = groups[0] || {};
     const nWit = new Set(wallet.map((u) => hex(u.addr.slice(1, 29)))).size + (wallet.some((u) => u === col) ? 0 : 1);
     const exFeeB = (exMem * pm + 9999999n) / 10000000n + (exSteps * ps + 9999999999n) / 10000000000n;
-    const refFee = REF_SCRIPT_BYTES * BigInt(params.refPerByte || 15);
+    const refs = []; let refBytes = 0n;
+    if (anyWay) { refs.push([unhex(WAYUP_REF[0]), BigInt(WAYUP_REF[1])]); refBytes += REF_SCRIPT_BYTES; }
+    if (anyJpg) { refs.push([unhex(JPG3_REF[0]), BigInt(JPG3_REF[1])]); refBytes += JPG3_REF_BYTES; }
+    if (anyJpg2) { refs.push([unhex(JPG2_REF[0]), BigInt(JPG2_REF[1])]); refBytes += JPG2_REF_BYTES; }
+    refs.sort((a, b) => (hex(a[0]) < hex(b[0]) ? -1 : 1));
+    const refFee = refBytes * BigInt(params.refPerByte || 15);
     const allOuts = outs.concat(extraOuts);
     const mk = (fee) => {
       const tc = ((fee * BigInt(params.colPct || 150)) + 99n) / 100n;
@@ -703,7 +767,7 @@ const CG = (() => {
         [1, cat(head(4, allOuts.length + 1), ...allOuts, enc(output(changeAddr, tot - pay - extra - fee, lastG)))],
         [2, enc(fee)], [3, enc(BigInt(tipSlot + 7200))], [7, enc(blake2b(aux))], [8, enc(BigInt(tipSlot - 60))], [11, enc(sdh)],
         [13, set258([[unhex(col.txHash), BigInt(col.index)]])],
-        [16, enc(output(col.addr, col.lovelace - tc, {}))], [17, enc(tc)], [18, set258([[unhex(WAYUP_REF[0]), BigInt(WAYUP_REF[1])]])]];
+        [16, enc(output(col.addr, col.lovelace - tc, {}))], [17, enc(tc)], [18, set258(refs)]];
       return cat(head(5, parts.length), ...parts.flatMap(([k, v]) => [enc(k), v]));
     };
     const witRest = cat(new Uint8Array([0x04]), witD, new Uint8Array([0x05]), redeemers);
@@ -718,22 +782,32 @@ const CG = (() => {
     body = mk(fee);
     const tx = cat(new Uint8Array([0x84]), body, cat(new Uint8Array([0xa2]), witRest), new Uint8Array([0xf5]), aux);
     if (tx.length + nWit * 103 > Number(params.maxTxSize || 16384)) throw new Error("too big");
-    if (exMem > 16000000n || exSteps > 9500000000n) throw new Error("too big");
+    const maxMem = BigInt(Math.floor(Number(params.maxTxMem || 16500000) * 0.97)), maxSteps = BigInt(Math.floor(Number(params.maxTxSteps || 10000000000) * 0.97));
+    if (exMem > maxMem || exSteps > maxSteps) throw new Error("too big");
     return { txHex: hex(tx), bodyHex: hex(body), witDatumsHex: hex(witD), redeemersHex: hex(redeemers), auxHex: hex(aux),
-             fee, spent: pay, spudFee: spudFee ? SPUD_FEE : 0n, plan: plan.map((p) => ({ ref: p.l.txHash + "#" + p.l.index, fee: p.fee, total: p.total })) };
+             fee, spent: pay, spudFee: spudFee ? SPUD_FEE : 0n, redK, walletIns: wallet.map((u) => u.txHash + "#" + u.index), exUsed: { mem: exMem, steps: exSteps },
+             plan: plan.map((p) => ({ ref: p.l.txHash + "#" + p.l.index, k: p.k, fee: p.fee, total: p.total, kind: p.l.kind || "wayup" })) };
+  }
+  /** Ogmios evaluateTransaction result -> ex map {listing ref: [mem, steps]} (+15%) for a rebuild with exact budgets. */
+  function exFromEval(built, result) {
+    const byI = new Map(built.redK), out = {};
+    for (const r of result) { const ref = byI.get(r.validator.index); if (ref === undefined) continue;
+      out[ref] = [BigInt(Math.ceil(r.budget.memory * 1.15)), BigInt(Math.ceil(r.budget.cpu * 1.15))]; }
+    return out;
   }
   /** WayUp shows price; the listing record pays price - max(2%, 1 ADA). */
   const payoutFor = (priceAda) => BigInt(Math.round((priceAda - Math.max(priceAda * 0.02, 1)) * 1e6));
 
   /** Koios datum JSON -> total lovelace paid out (sum of all payouts), or null. */
   function datumPayout(v) {
-    try { const list = v.fields[0].list; let t = 0n; for (const p of list) t += BigInt(p.fields[1].int); return t; } catch (e) { return null; }
+    try { if (v.fields[0].list) { let t = 0n; for (const p of v.fields[0].list) t += BigInt(p.fields[1].int); return t; }
+      const ps = jpg2Payouts(v); return ps ? ps.reduce((t, p) => t + p.amt, 0n) : null; } catch (e) { return null; }
   }
   /** What WayUp shows buyers for a record paying `payout` lovelace: payout / 0.98, or payout + 1 ADA when 2% < 1 ADA. */
   const shownPrice = (payout) => { const p = Number(payout) / 1e6; return p / 0.98 * 0.02 >= 1 ? p / 0.98 : p + 1; };
   const sellerOf = (addr) => { try { const b = bech32Decode(addr).bytes; return addrString(cat(new Uint8Array([0xe1]), b.slice(29, 57))).replace(/^addr/, "stake").slice(0, 14) + "..."; } catch (e) { return "?"; } };
   return { POLICY, WAYUP_SCRIPT, SPUD_FEE_ADDR, SPUD_FEE, HOSKY_POLICY, HOSKY_NAME, WAIVE_HOSKY, hoskyHeld, datumPayout, shownPrice, sellerOf, hex, unhex, blake2b, bech32Decode, bech32Encode, addrBytes, addrString, enc, dec, parseUtxo, prepTraits, poolsOf,
-           traitsFromMetadata, listingDatum, build, buildCancel, buildBuy, outRefHash, scriptDataHash, assemble, payoutFor, keyAddr };
+           traitsFromMetadata, listingDatum, build, buildCancel, buildBuy, exFromEval, listingCost, JPG3_SCRIPT, JPG2_SCRIPT, outRefHash, scriptDataHash, assemble, payoutFor, keyAddr };
 })();
 
 
@@ -762,7 +836,9 @@ function load(j) {
     const items = u.assets.map((a) => { const nm = new TextDecoder().decode(CG.unhex(a.hex)); const m = nm.match(/(\d+)\s*$/); const serial = m ? +m[1] : 0;
       const tr = CG.traitsFromMetadata(a.md, a.hex); return { serial, hex: a.hex, ...fixPools(CG.poolsOf(tr, T, serial)), known: !!Object.keys(tr).length }; });
     const pay = CG.datumPayout(u.datum);
-    return { seller: CG.sellerOf(u.address), address: u.address, payout: pay == null ? null : pay.toString(), items, price: pay == null ? null : CG.shownPrice(pay) };
+    const kind = u.m === "j3" ? "jpg3" : u.m === "j2" ? "jpg2" : "wayup";   // Dec 16: WayUp + both jpg.store contracts
+    return { seller: kind === "wayup" ? CG.sellerOf(u.address) : "on jpg.store", address: u.address, payout: pay == null ? null : pay.toString(), items, kind, jpg: kind !== "wayup", ref: u.ref || "", lv: u.lv, dh: u.dh || "",
+             price: pay == null ? null : kind === "wayup" ? CG.shownPrice(pay) : Number(CG.listingCost(pay, kind)) / 1e6 };
   }).filter((l) => l.price != null);
 }
 $("mscan").onclick = async () => {
@@ -1052,7 +1128,8 @@ function swUpdate() {
   swMark(pick);
   $("swInfo").innerHTML = N ? `The best <b>${cfg.sw.n}</b> of ${N} listing${N > 1 ? "s" : ""}: <b>${matches}</b> matching Cash Grab${matches > 1 ? "s" : ""}${extra ? ` + ${extra} other` : ""} for about <b>${spend.toFixed(1)} ADA</b> (${(spend / matches).toFixed(2)} per match)`
     : "Nothing to sweep in these results" + (mixed.length ? " - only mixed bundles; switch them on below." : ".");
-  $("swGo").textContent = N ? `Buy ${cfg.sw.n} (1 transaction)` : "Buy";
+  const nTx = pick.some((l) => l.kind === "jpg2") && pick.some((l) => l.kind !== "jpg2") ? 2 : 1;
+  $("swGo").textContent = N ? `Buy ${cfg.sw.n} (${nTx} transaction${nTx > 1 ? "s" : ""})` : "Buy";
   $("swGo").disabled = !api || !N;
   if (!api && !$("swMsg").innerHTML) $("swMsg").textContent = "Connect your wallet (top right) to buy.";
 }
@@ -1066,40 +1143,85 @@ $("swGo").onclick = async () => {
   const m = $("swMsg"); $("swGo").disabled = true;
   try {
     m.textContent = "Checking the listings on the chain...";
-    const flt = "asset_list=cs." + encodeURIComponent(JSON.stringify([{ policy_id: CG.POLICY }]));
-    const us = await kpost(`credential_utxos?${flt}&select=tx_hash,tx_index,address,value,datum_hash,inline_datum,asset_list&limit=1000`,
-      { _payment_credentials: [CG.WAYUP_SCRIPT], _extended: true });
-    const key = (addr, hexes) => addr + "|" + [...hexes].sort().join(",");
-    const live = new Map(us.map((u) => [key(u.address, u.asset_list.filter((a) => a.policy_id === CG.POLICY).map((a) => a.asset_name)), u]));
-    const want = swSel.pick.map((x) => ({ x, u: live.get(key(x.l.address, x.l.items.map((i) => i.hex))) })).filter((y) => y.u);
-    const hashes = [...new Set(want.filter((y) => y.u.datum_hash && !y.u.inline_datum).map((y) => y.u.datum_hash))];
-    const ds = hashes.length ? await kpost("datum_info", { _datum_hashes: hashes }) : [];
-    const byH = Object.fromEntries(ds.map((d) => [d.datum_hash, d]));
+    const wPick = swSel.pick.filter((x) => !x.l.jpg), jPick = swSel.pick.filter((x) => x.l.jpg);
     const L = [];
-    for (const { x, u } of want) {
-      const d = u.inline_datum ? null : byH[u.datum_hash];
-      if (!d || !d.bytes || CG.datumPayout(d.value) !== BigInt(x.l.payout)) continue;
-      const assets = {}; for (const a of u.asset_list) (assets[a.policy_id] = assets[a.policy_id] || {})[a.asset_name] = BigInt(a.quantity);
-      L.push({ txHash: u.tx_hash, index: u.tx_index, lovelace: BigInt(u.value), assets, datumHex: d.bytes, datumJson: d.value, x });
+    if (wPick.length) {                                  // WayUp: re-read the contract (fresh refs, ~6 s)
+      const flt = "asset_list=cs." + encodeURIComponent(JSON.stringify([{ policy_id: CG.POLICY }]));
+      const us = await kpost(`credential_utxos?${flt}&select=tx_hash,tx_index,address,value,datum_hash,inline_datum,asset_list&limit=1000`,
+        { _payment_credentials: [CG.WAYUP_SCRIPT], _extended: true });
+      const key = (addr, hexes) => addr + "|" + [...hexes].sort().join(",");
+      const live = new Map(us.map((u) => [key(u.address, u.asset_list.filter((a) => a.policy_id === CG.POLICY).map((a) => a.asset_name)), u]));
+      const want = wPick.map((x) => ({ x, u: live.get(key(x.l.address, x.l.items.map((i) => i.hex))) })).filter((y) => y.u);
+      const hashes = [...new Set(want.filter((y) => y.u.datum_hash && !y.u.inline_datum).map((y) => y.u.datum_hash))];
+      const ds = hashes.length ? await kpost("datum_info", { _datum_hashes: hashes }) : [];
+      const byH = Object.fromEntries(ds.map((d) => [d.datum_hash, d]));
+      for (const { x, u } of want) {
+        const d = u.inline_datum ? null : byH[u.datum_hash];             // inline-datum listings aren't WayUp's format: skip
+        if (!d || !d.bytes || CG.datumPayout(d.value) !== BigInt(x.l.payout)) continue;
+        const assets = {}; for (const a of u.asset_list) (assets[a.policy_id] = assets[a.policy_id] || {})[a.asset_name] = BigInt(a.quantity);
+        L.push({ txHash: u.tx_hash, index: u.tx_index, lovelace: BigInt(u.value), assets, datumHex: d.bytes, datumJson: d.value, x, kind: "wayup" });
+      }
     }
-    const gone = swSel.pick.length - L.length;
+    if (jPick.length) {                                  // jpg.store (both contracts): refs from the scan; sold ones drop out at the contract check below
+      const hashes = [...new Set(jPick.map((x) => x.l.dh).filter(Boolean))];
+      const ds = hashes.length ? await kpost("datum_info", { _datum_hashes: hashes }) : [];
+      const byH = Object.fromEntries(ds.map((d) => [d.datum_hash, d]));
+      for (const x of jPick) {
+        const d = byH[x.l.dh], [h, i] = x.l.ref.split("#");
+        if (!d || !d.bytes || !h || CG.datumPayout(d.value) !== BigInt(x.l.payout)) continue;
+        L.push({ txHash: h, index: +i, lovelace: BigInt(x.l.lv), assets: { [CG.POLICY]: Object.fromEntries(x.l.items.map((it) => [it.hex, 1n])) },
+                 datumHex: d.bytes, datumJson: d.value, x, kind: x.l.kind });
+      }
+    }
+    let gone = swSel.pick.length - L.length;
     if (!L.length) throw new Error("all of them were sold or changed since the scan - scan again in a few minutes");
     const c = await (await fetch(KOIOS + "/cli_protocol_params")).json();
     const pr = { feeA: c.txFeePerByte, feeB: c.txFeeFixed, coinsPerByte: c.utxoCostPerByte, maxTxSize: c.maxTxSize, costModelV2: c.costModels.PlutusV2,
       priceMem: c.executionUnitPrices.priceMemory, priceSteps: c.executionUnitPrices.priceSteps, refPerByte: c.minFeeRefScriptCostPerByte, colPct: c.collateralPercentage };
     const tip = Number((await (await fetch(KOIOS + "/tip")).json())[0].abs_slot);
     utxos = ((await api.getUtxos()) || []).map(CG.parseUtxo);
-    let n = L.length, b = null;
-    while (n > 0 && !b) { try { b = CG.buildBuy({ listings: L.slice(0, n), utxos, changeAddr, params: pr, tipSlot: tip }); } catch (e) { if (e.message !== "too big") throw e; n = Math.floor(n * 0.8); } }
-    if (!b) throw new Error("couldn't fit a listing in one transaction");
-    m.textContent = "Checking it against WayUp's contract...";
-    const ev = await kpost("ogmios", { jsonrpc: "2.0", method: "evaluateTransaction", params: { transaction: { cbor: b.txHex } } });
-    if (!ev.result) throw new Error("WayUp's contract would reject this, so nothing was sent. " + JSON.stringify(ev.error || ev).slice(0, 160));
-    const got = L.slice(0, n).reduce((t, l) => t + l.x.m, 0);
-    m.textContent = `Buying ${n} listing${n > 1 ? "s" : ""} (${got} matching) for ${(Number(b.spent) / 1e6).toFixed(2)} ADA + ${(Number(b.fee) / 1e6).toFixed(2)} ADA network fee${gone ? ` - ${gone} already sold, skipped` : ""}. Approve in your wallet...`;
-    const w = await api.signTx(b.txHex, true);
-    const id = await api.submitTx(CG.assemble(b, w));
-    m.innerHTML = `<span class="ok">Bought ${n} listing${n > 1 ? "s" : ""}.</span> <a href="https://cardanoscan.io/transaction/${esc(id)}" target="_blank" rel="noopener">${esc(id.slice(0, 16))}...</a>\nThey land in your wallet in a minute or two.`;
+    pr.maxTxMem = c.maxTxExecutionUnits && c.maxTxExecutionUnits.memory; pr.maxTxSteps = c.maxTxExecutionUnits && c.maxTxExecutionUnits.steps;
+    // jpg.store's older contract can't share a transaction with anything else -> up to 2 transactions, signed one after the other
+    const groups = [L.filter((l) => l.kind !== "jpg2"), L.filter((l) => l.kind === "jpg2")].filter((g) => g.length);
+    const prepare = async (list, wallet) => {
+      const fit = (lst) => { let n = lst.length, bb = null;
+        while (n > 0 && !bb) { try { bb = CG.buildBuy({ listings: lst.slice(0, n), utxos: wallet, changeAddr, params: pr, tipSlot: tip }); } catch (e) { if (e.message !== "too big") throw e; n = Math.floor(n * 0.8); } }
+        if (!bb) throw new Error("couldn't fit a listing in one transaction"); return [bb, lst.slice(0, n)]; };
+      let [bb, use] = fit(list), ev = null;
+      for (let tries = 0; tries < 4; tries++) {        // drop listings sold since the scan (they show up as orphan redeemers), then retry
+        ev = await kpost("ogmios", { jsonrpc: "2.0", method: "evaluateTransaction", params: { transaction: { cbor: bb.txHex } } });
+        if (ev.result) break;
+        const bad = new Set(); for (const e of (ev.error && ev.error.data) || []) for (const r of (e.error && e.error.data && e.error.data.extraneousRedeemers) || []) bad.add(r.index);
+        if (!bad.size) break;
+        const byI = new Map(bb.redK), goneRefs = new Set([...bad].map((i) => byI.get(i)));
+        const rest = use.filter((l) => !goneRefs.has(l.txHash + "#" + l.index));
+        gone += use.length - rest.length;
+        if (!rest.length) return null;
+        [bb, use] = fit(rest);
+      }
+      if (!ev.result) throw new Error("the marketplace contract would reject this, so nothing was sent. " + JSON.stringify(ev.error || ev).slice(0, 160));
+      return { b: CG.buildBuy({ listings: use, utxos: wallet, changeAddr, params: pr, tipSlot: tip, ex: CG.exFromEval(bb, ev.result) }), use };  // measured budgets +15%
+    };
+    m.textContent = "Checking it against the marketplace contracts...";
+    const txs = []; let wallet = utxos;
+    for (const g of groups) {
+      let t = null;
+      try { t = await prepare(g, wallet); } catch (e) { if (!txs.length) throw e; m.textContent = "Skipping the older jpg.store ones: " + e.message; }
+      if (!t) continue;
+      txs.push(t); const used = new Set(t.b.walletIns); wallet = wallet.filter((u) => !used.has(u.txHash + "#" + u.index));   // 2nd tx can't reuse the 1st one's coins
+    }
+    if (!txs.length) throw new Error("all of them were sold since the scan - try again in a few minutes");
+    const done = [];
+    for (let i = 0; i < txs.length; i++) {
+      const { b, use } = txs[i], n = use.length, got = use.reduce((t, l) => t + l.x.m, 0);
+      m.textContent = `${txs.length > 1 ? `Transaction ${i + 1} of ${txs.length}: ` : ""}buying ${n} listing${n > 1 ? "s" : ""} (${got} matching) for ${(Number(b.spent) / 1e6).toFixed(2)} ADA + ${(Number(b.fee) / 1e6).toFixed(2)} ADA network fee${gone ? ` - ${gone} already sold, skipped` : ""}. Approve in your wallet...`;
+      let id;
+      try { const w = await api.signTx(b.txHex, true); id = await api.submitTx(CG.assemble(b, w)); }
+      catch (e) { if (!done.length) throw e; m.innerHTML += `
+<span class="bad">Transaction ${i + 1} stopped:</span> ${esc(e.info || e.message || "")}`; break; }
+      done.push(`<span class="ok">Bought ${n} listing${n > 1 ? "s" : ""}.</span> <a href="https://cardanoscan.io/transaction/${esc(id)}" target="_blank" rel="noopener">${esc(id.slice(0, 16))}...</a>`);
+    }
+    m.innerHTML = done.join("\n") + "\nThey land in your wallet in a minute or two.";
   } catch (e) { m.innerHTML = `<span class="bad">Stopped:</span> ${esc(e.info || e.message || JSON.stringify(e))}`; $("swGo").disabled = false; }
 };
 

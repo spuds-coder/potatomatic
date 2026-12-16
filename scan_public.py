@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KOIOS = "https://api.koios.rest/api/v1"
 POLICY = "a5bb0e5bb275a573d744a021f9b3bff73595468e002755b447e01559"
 WAYUP_SCRIPT = "a76f0fb801a29f591e9871576508d85b0b5f3c38774f65032f58fdad"
+JPG3_SCRIPT = "c727443d77df6cff95dca383994f4c3024d03ff56b02ecc22b0f3f65"     # Dec 16: jpg.store v3 listings
 CONTRACT_PREFIX = "addr1zxnk7racqx3f7kg7npc4weggmpdskheu8pm57egr9av0mt"   # every WayUp listing address starts with this
 FIELDS = ["version", "background", "fur", "eyes", "ear_decoration", "hat", "neck", "mouth", "mouth_decoration", "glasses", "frame"]
 OUT = os.path.join(HERE, "market.json")
@@ -29,6 +30,16 @@ TRAIT_BUDGET = 18 * 60   # stop looking up new traits after ~18 min so the run a
 def kpost(path, body, q=""):
     for i in range(6):
         r = S.post(f"{KOIOS}/{path}{q}", json=body, timeout=180)
+        if r.status_code in (429, 502, 503, 504):
+            time.sleep(10 * (i + 1)); continue
+        r.raise_for_status()
+        return r.json()
+    raise RuntimeError("chain data service busy")
+
+
+def kget(path, q=""):
+    for i in range(6):
+        r = S.get(f"{KOIOS}/{path}{q}", timeout=180)
         if r.status_code in (429, 502, 503, 504):
             time.sleep(10 * (i + 1)); continue
         r.raise_for_status()
@@ -71,17 +82,30 @@ def flat_traits(md, name_hex):
 
 def payout(datum):
     try:
-        return sum(int(p["fields"][1]["int"]) for p in datum["fields"][0]["list"])
+        if "list" in datum["fields"][0]:
+            return sum(int(p["fields"][1]["int"]) for p in datum["fields"][0]["list"])
+        tot = 0                                              # Dec 16: jpg.store older contract - [{policy: Constr0[0, {name: qty}]}]
+        for p in datum["fields"][1]["list"]:
+            for e in p["fields"][1]["map"]:
+                for f in e["v"]["fields"][1]["map"]:
+                    if e["k"]["bytes"] or f["k"]["bytes"]:
+                        return None                          # asks for tokens, not ADA
+                    tot += int(f["v"]["int"])
+        return tot
     except Exception:  # noqa: BLE001
         return None
 
 
-def slim(address, datum, asset_hexes, traits):
-    """One listing in the small public format the page reads (cglib still does the pool and price maths)."""
+def slim(address, datum, asset_hexes, traits, u=None):
+    """One listing in the small public format the page reads (cglib still does the pool and price maths).
+    Dec 16: + ref / lovelace / datum hash / market ("w" WayUp, "j3" jpg.store v3) so the sweep can buy jpg.store listings."""
     pay = payout(datum)
     if pay is None:
         return None
-    return {"address": address,
+    extra = {}
+    if u:
+        extra = {"ref": f"{u['tx_hash']}#{u['tx_index']}", "lv": u.get("value"), "dh": u.get("datum_hash"), "m": u.get("m", "w")}
+    return {"address": address, **extra,
             "datum": {"fields": [{"list": [{"fields": [None, {"int": pay}]}]}]},
             "assets": [{"hex": h, "md": {bytes.fromhex(h).decode("utf-8", "replace"): traits.get(h, {})}} for h in asset_hexes]}
 
@@ -137,6 +161,35 @@ def write(listings):
     print(f"{len(listings)} listings, {sum(len(l['assets']) for l in listings)} cash grabs -> market.json")
 
 
+JPG2_PREFIX = "addr1zxgx3far7qygq0k6epa0zcvcvrevmn0ypsnfsue94nsn3t"   # jpg.store's older contract (script 9068a7a3...)
+
+
+def jpg2_rows(kpost_fn, kget_fn, log=print):
+    """Dec 16: jpg.store older-contract (v2) Cash Grab listings, from the chain only. Its UTxO set is too big for
+    credential/address queries (504), so: 1) which cash grabs sit at its address (policy holder list, ~30 s per
+    1000), 2) their UTxOs (asset_utxos, 20 at a time)."""
+    names, off = [], 0
+    while True:
+        page = kget_fn("policy_asset_addresses", f"?_asset_policy={POLICY}&payment_address=like.{JPG2_PREFIX}*&offset={off}&limit=500")
+        names += [p["asset_name"] for p in page]
+        off += len(page)
+        if len(page) < 500:
+            break
+    names = sorted(set(names))
+    rows, seen = [], set()
+    for i in range(0, len(names), 20):
+        for u in kpost_fn("asset_utxos", {"_asset_list": [[POLICY, n] for n in names[i:i + 20]], "_extended": True},
+                          "?select=tx_hash,tx_index,address,value,datum_hash,inline_datum,asset_list"):
+            ref = f"{u['tx_hash']}#{u['tx_index']}"
+            if ref in seen or not str(u.get("address", "")).startswith(JPG2_PREFIX) or not u.get("datum_hash"):
+                continue
+            seen.add(ref)
+            u["m"] = "j2"
+            rows.append(u)
+    log(f"jpg.store older contract: {len(rows)} listings holding {len(names)} cash grabs")
+    return rows
+
+
 def scan():
     # Dec 7: ask for the WayUp contract's UTxOs that hold a cash grab directly (about 6 s). The old holder-list
     # query timed out on the free service.
@@ -144,11 +197,28 @@ def scan():
     rows, off = [], 0
     while True:
         page = kpost("credential_utxos", {"_payment_credentials": [WAYUP_SCRIPT], "_extended": True},
-                     f"?{flt}&select=tx_hash,tx_index,address,datum_hash,inline_datum,asset_list&offset={off}&limit=1000")
+                     f"?{flt}&select=tx_hash,tx_index,address,value,datum_hash,inline_datum,asset_list&offset={off}&limit=1000")
         rows += page; off += len(page)
         if len(page) < 1000:
             break
     rows = [u for u in rows if str(u.get("address", "")).startswith(CONTRACT_PREFIX)]
+    try:                                                     # Dec 16: jpg.store v3 contract (~70 s)
+        joff = 0
+        while True:
+            page = kpost("credential_utxos", {"_payment_credentials": [JPG3_SCRIPT], "_extended": True},
+                         f"?{flt}&select=tx_hash,tx_index,address,value,datum_hash,inline_datum,asset_list&offset={joff}&limit=1000")
+            for u in page:
+                u["m"] = "j3"
+            rows += page; joff += len(page)
+            if len(page) < 1000:
+                break
+        print(f"jpg.store v3: {sum(1 for u in rows if u.get('m') == 'j3')} listings ({time.time() - START:.0f}s)")
+    except Exception as e:  # noqa: BLE001
+        print("jpg.store scan skipped:", str(e)[:120])
+    try:
+        rows += jpg2_rows(kpost, kget)
+    except Exception as e:  # noqa: BLE001
+        print("jpg.store older-contract scan skipped:", str(e)[:120])
     print(f"{len(rows)} WayUp listings holding {sum(1 for u in rows for a in u['asset_list'] if a['policy_id'] == POLICY)} cash grabs ({time.time() - START:.0f}s)")
     hashes = sorted({u["datum_hash"] for u in rows if u.get("datum_hash") and not u.get("inline_datum")})
     datums = {}
@@ -177,7 +247,7 @@ def scan():
         if any(a["policy_id"] != POLICY for a in u["asset_list"]):
             continue                                         # mixed-collection bundles: skip
         d = (u.get("inline_datum") or {}).get("value") or datums.get(u.get("datum_hash"))
-        s = slim(u["address"], d, [a["asset_name"] for a in u["asset_list"]], traits)
+        s = slim(u["address"], d, [a["asset_name"] for a in u["asset_list"]], traits, u)
         if s:
             out.append(s)
     write(out)
