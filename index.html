@@ -801,7 +801,7 @@ async function loadApr() {
     const rw = Object.assign({}, j.rewards || {});
     try {                                      // rewards.json = rates pushed from the PC each epoch (newer wins)
       const pr = await (await fetch("rewards.json?" + Date.now())).json();
-      if (pr && pr.pools && (!rw.epoch || pr.epoch >= rw.epoch)) Object.assign(rw, { epoch: pr.epoch, pools: pr.pools, updated: pr.updated });
+      if (pr && pr.pools && (!rw.epoch || pr.epoch >= rw.epoch)) Object.assign(rw, { epoch: pr.epoch, pools: pr.pools, updated: pr.updated, estimate: !!pr.estimate });
     } catch (e) {}
     if (!rw.pools || !Object.keys(rw.pools).length || !rw.hosky_usd) { $("aprmeta").textContent = "Rug pool rates aren't available yet."; return; }
     const floor = Math.min(...singles.map((l) => l.price));
@@ -826,7 +826,7 @@ async function loadApr() {
     const top = Math.max(...rows.map((r) => r.all3 ?? -1));
     $("aprtab").innerHTML = `<table><thead><tr><th>Pool</th><th>ADA stake APR</th><th>$HOSKY per CG / epoch</th><th>Plain CG APR</th><th>+ Matching traits (x2)</th><th>+ S#!tty NFT (x1.5)</th><th>+ Loyalty, 5 epochs (x2)</th><th>= All 4 APR</th><th>Floor (single)</th><th>Best bundle, per match</th><th>Listed</th></tr></thead><tbody>` +
       rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${f(r.ada)}</td><td>${r.nft ? Math.round(r.nft).toLocaleString() : "ADA only"}</td><td>${f(r.b)}</td><td>${fp(r.b == null ? null : r.b)}</td><td>${fp(r.b == null ? null : r.b)}</td><td>${fp(r.b == null ? null : r.b * 3)}</td><td class="${r.all3 === top ? "best" : ""}">${f(r.all3)}</td><td>${r.mfloor ? r.mfloor.toFixed(1) + " ADA" : (r.nft ? "none" : "-")}</td><td>${r.bfloor ? r.bfloor.toFixed(1) + " ADA" : (r.nft ? "none" : "-")}</td><td>${r.nft ? r.listed : "-"}</td></tr>`).join("") + "</tbody></table>";
-    $("aprmeta").textContent = `Epoch ${rw.epoch} · $HOSKY ${(hoskyAda * 1e6).toFixed(4)} ADA per million · cheapest single on WayUp ${floor.toFixed(1)} ADA · rates checked ${rw.updated || ""}, listings ${j.scanned}`;
+    $("aprmeta").textContent = `Epoch ${rw.epoch}${rw.estimate ? " (estimated from on-chain data until hosky.io's own numbers are in)" : ""} · $HOSKY ${(hoskyAda * 1e6).toFixed(4)} ADA per million · cheapest single on WayUp ${floor.toFixed(1)} ADA · rates checked ${rw.updated || ""}, listings ${j.scanned}`;
   } catch (e) { $("aprmeta").textContent = "Couldn't load the rug pool rates: " + (e.message || e); }
 }
 document.querySelectorAll("#menu nav a").forEach((a) => a.addEventListener("click", () => { $("menu").open = false; }));
