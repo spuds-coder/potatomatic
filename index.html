@@ -247,7 +247,7 @@ progress{width:100%;height:10px}
 </section>
 <section id="unlist-all" aria-label="Unlist All"><div id="unlister">
 <header class="head"><h2>Unlist All <span class="badge">new</span></h2>
-<p>Unlist your WayUp listings from <b>any collection</b> at once. HOSKY Cash Grabs are free; other collections cost <b>1 ADA</b> per unlist (free if you hold 1B HOSKY).</p></header>
+<p>Unlist your WayUp listings from <b>any collection</b> at once. HOSKY Cash Grabs are free; other collections cost <b>1 ADA</b> per unlist (free if you hold 1B HOSKY).<br>Also cancels your <b>offers</b>, including leftover ones you made on <b>jpg.store</b> before it closed, and returns the ADA.</p></header>
 <section class="card" id="c6">
     <div class="row" id="unWallets"></div>
   <p class="mute" id="unWho" style="margin:6px 0 10px"></p>
@@ -259,6 +259,15 @@ progress{width:100%;height:10px}
     <button class="go" id="unlist">Unlist all</button>
   </div>
   <div class="mute" id="unlistMsg" role="status" style="white-space:pre-wrap;margin-top:6px">Connect your wallet (top right) to see your listings.</div>
+  <h3 style="margin:18px 0 4px">Cancel all offers</h3>
+  <p class="mute" style="margin:0 0 6px">Pull your WayUp collection offers and get the ADA back - every collection, or just the ones you pick. Leftover offers you made on jpg.store before it closed (May 2026) show up here too.</p>
+  <div class="listbox hide" style="margin-top:4px" id="offersBox">
+    <b id="offersTxt"></b>
+    <div class="colls" id="offColls" aria-label="Offers to cancel"></div>
+    <p class="mute" id="offersFee" style="margin:8px 0"></p>
+    <button class="go" id="unoffer">Cancel all offers</button>
+  </div>
+  <div class="mute" id="offerMsg" role="status" style="white-space:pre-wrap;margin-top:6px"></div>
 </section></div></section>
 
 
@@ -614,6 +623,93 @@ const CG = (() => {
     if (BigInt(listings.length) * EX[0] > 16000000n) throw new Error("too big");
     return { txHex: hex(tx), bodyHex: hex(body), witDatumsHex: hex(witD), redeemersHex: hex(redeemers), auxHex: hex(aux), fee, extra, change, spudFee: spudFee ? SPUD_FEE : 0n };
   }
+  // ---------- cancel WayUp collection offers (decoded Dec 16 from WayUp's own cancels, e.g. tx 769b4950...): offers sit
+  // at script 27d46ecb... + the owner's stake key; datum = Constr0[owner STAKE key hash, [payouts...]] (jpg-v2 style);
+  // redeemer Constr0[]; the owner's stake key must sign (required signer); script by reference c8d428cc...#1. WayUp's
+  // builds add its 1 ADA fee; the network fee can come out of the offers (a pure-ADA wallet UTxO is only collateral).
+  const OFFER_SCRIPT = "27d46ecbec94b052d8f875cf3beafd0e8ca40e8ad069f677e0a128ea";
+  const OFFER_REF = ["c8d428cc0903d9f70555ae4c167386696df59af5c3dbd155f8102414d62fb930", 1];
+  const OFFER_REF_BYTES = 2560n;
+  // measured: 1 offer 780,616 mem / 202M steps; 2 offers 1,276,202 + 486,886 mem (the first input checks them all)
+  // Dec 17: kind "jpg2" = leftover jpg.store offers on its v2 contract (jpg.store shut down May 2026). Same datum
+  // layout and redeemer (WayUp's offer contract is a copy of it), but the datum's first field is the owner's PAYMENT
+  // key and the script is jpg.store v2's (reference 9a32459b...#0). owners = the wallet's payment key hashes.
+  function buildCancelOffers({ offers, utxos, changeAddr, params, tipSlot, ex, wayupFee = true, spudFee = false, kind = "wayup", owners = [] }) {
+    if ((changeAddr[0] >> 4) !== 0) throw new Error("needs a normal base wallet address (addr1q...)");
+    const jpg = kind === "jpg2";
+    const stake = changeAddr.slice(29, 57), stakeHex = hex(stake);
+    const signers = new Map();
+    for (const o of offers) {
+      const own = o.datumHex.slice(10, 66);
+      if (!o.datumHex.startsWith("d8799f581c")) throw new Error("not an offer datum");
+      if (jpg ? !owners.includes(own) : own !== stakeHex) throw new Error("an offer isn't owned by this wallet");
+      signers.set(own, unhex(own));
+    }
+    if (jpg) wayupFee = false;
+    const REF = jpg ? JPG2_REF : OFFER_REF, REF_BYTES = jpg ? JPG2_REF_BYTES : OFFER_REF_BYTES;
+    const cpb = BigInt(params.coinsPerByte), fa = BigInt(params.feeA), fb = BigInt(params.feeB), v2 = params.costModelV2;
+    if (!v2 || !v2.length) throw new Error("couldn't read the chain's Plutus cost model - try again");
+    const pm = BigInt(Math.round(params.priceMem * 1e7)), ps = BigInt(Math.round(params.priceSteps * 1e10));
+    const pure = utxos.filter((u) => u.plain && keyAddr(u.addr) && !Object.keys(u.assets).length).sort((a, b) => (b.lovelace > a.lovelace ? 1 : -1));
+    const col = pure[0];
+    if (!col || col.lovelace < 3000000n) throw new Error("you need a UTxO with only ADA (3+ ADA) for collateral - send yourself 5 ADA, then try again");
+    const datSeen = new Map(); for (const o of offers) datSeen.set(o.datumHex, unhex(o.datumHex));
+    const witD = cat(new Uint8Array([0xd9, 0x01, 0x02, 0x9f]), ...datSeen.values(), new Uint8Array([0xff]));
+    const aux = unhex(AUX_HEX);
+    const ins = offers.map((o) => ({ ...o, script: true })).sort(cmpIn);     // offers only: collateral isn't spent
+    const n = BigInt(ins.length), red = [], redK = [];
+    let exMem = 0n, exSteps = 0n;
+    ins.forEach((u, i) => { const r = u.txHash + "#" + u.index;
+      const e = (ex && ex[r]) || (jpg ? (i === 0 ? [(2600000n + 2400000n * (n - 1n)) * 13n / 10n, (520000000n + 140000000n * (n - 1n)) * 13n / 10n] : [1150000n, 300000000n])
+        : (i === 0 ? [(800000n + 520000n * (n - 1n)) * 13n / 10n, (205000000n + 135000000n * (n - 1n)) * 13n / 10n] : [640000n, 165000000n]));
+      exMem += e[0]; exSteps += e[1]; redK.push([i, r]);
+      red.push(cat(enc([0n, BigInt(i)]), new Uint8Array([0x82, 0xd8, 0x79, 0x80]), enc(e))); });
+    const redeemers = cat(head(5, red.length), ...red);
+    const sdh = scriptDataHash(redeemers, witD, v2);
+    const back = {}; let tot = 0n;
+    for (const u of ins) { tot += u.lovelace; for (const [p, m] of Object.entries(u.assets)) for (const [nm, q] of Object.entries(m)) addA(back, p, nm, q); }
+    const fixedOuts = []; let extra = 0n;
+    if (wayupFee) { fixedOuts.push(enc(output(unhex(WAYUP_FEE_ADDR_HEX), WAYUP_FEE, {}))); extra += WAYUP_FEE; }
+    if (spudFee) { fixedOuts.push(enc(output(addrBytes(SPUD_FEE_ADDR), SPUD_FEE, {}))); extra += SPUD_FEE; }
+    const nWit = 1 + signers.size + 1;                 // collateral's payment key + each owner key (+1 spare)
+    const exFeeB = (exMem * pm + 9999999n) / 10000000n + (exSteps * ps + 9999999999n) / 10000000000n;
+    const refFee = REF_BYTES * BigInt(params.refPerByte || 15);
+    const mk = (fee) => {
+      const tc = ((fee * BigInt(params.colPct || 150)) + 99n) / 100n;
+      const parts = [[0, set258(ins.map((u) => [unhex(u.txHash), BigInt(u.index)]))],
+        [1, cat(head(4, fixedOuts.length + 1), ...fixedOuts, enc(output(changeAddr, tot - extra - fee, back)))],
+        [2, enc(fee)], [3, enc(BigInt(tipSlot + 7200))], [7, enc(blake2b(aux))], [8, enc(BigInt(tipSlot - 60))], [11, enc(sdh)],
+        [13, set258([[unhex(col.txHash), BigInt(col.index)]])], [14, set258([...signers.values()])],
+        [16, enc(output(col.addr, col.lovelace - tc, {}))], [17, enc(tc)], [18, set258([[unhex(REF[0]), BigInt(REF[1])]])]];
+      return cat(head(5, parts.length), ...parts.flatMap(([k, v]) => [enc(k), v]));
+    };
+    const witRest = cat(new Uint8Array([0x04]), witD, new Uint8Array([0x05]), redeemers);
+    let fee = 1000000n, body;
+    for (let k = 0; k < 3; k++) {
+      body = mk(fee);
+      const size = BigInt(body.length + witRest.length + aux.length + nWit * 103 + 16);
+      fee = fa * size + fb + exFeeB + refFee + 20000n;
+    }
+    const refund = tot - extra - fee;
+    if (refund < minAda(changeAddr, back, cpb)) throw new Error("these offers don't hold enough ADA to cover the fees");
+    body = mk(fee);
+    const tx = cat(new Uint8Array([0x84]), body, cat(new Uint8Array([0xa2]), witRest), new Uint8Array([0xf5]), aux);
+    const maxMem = BigInt(Math.floor(Number(params.maxTxMem || 16500000) * 0.97)), maxSteps = BigInt(Math.floor(Number(params.maxTxSteps || 10000000000) * 0.97));
+    if (tx.length + nWit * 103 > Number(params.maxTxSize || 16384) || exMem > maxMem || exSteps > maxSteps) throw new Error("too big");
+    return { txHex: hex(tx), bodyHex: hex(body), witDatumsHex: hex(witD), redeemersHex: hex(redeemers), auxHex: hex(aux),
+             fee, extra, refund, redK, spudFee: spudFee ? SPUD_FEE : 0n };
+  }
+  /** WayUp offer datum JSON -> {policy, count, price (lovelace)} of what the offer is for. */
+  function offerInfo(d) {
+    try {
+      let price = 0n, policy = "", count = 0;
+      for (const p of d.fields[1].list) for (const e of p.fields[1].map) {
+        if (e.k.bytes === "") { for (const f of e.v.fields[1].map) price += BigInt(f.v.int); }
+        else { policy = e.k.bytes; count += Number(e.v.fields[0].int); }
+      }
+      return { policy, count, price };
+    } catch (e) { return null; }
+  }
   // ---------- buy (sweep) WayUp listings. Mirrors WayUp's own buy txs (decoded Dec 12): per listing, output[k] =
   // marketplace fee (total payout / 49, i.e. 2% of the price, min = min-UTxO) to WAYUP_MKT with an inline datum =
   // blake2b(TxOutRef as plutus data), then the datum's payouts in order; redeemer Constr0[k]. + the 1 ADA WayUp fee.
@@ -829,7 +925,7 @@ const CG = (() => {
   const shownPrice = (payout) => { const p = Number(payout) / 1e6; return p / 0.98 * 0.02 >= 1 ? p / 0.98 : p + 1; };
   const sellerOf = (addr) => { try { const b = bech32Decode(addr).bytes; return addrString(cat(new Uint8Array([0xe1]), b.slice(29, 57))).replace(/^addr/, "stake").slice(0, 14) + "..."; } catch (e) { return "?"; } };
   return { POLICY, WAYUP_SCRIPT, SPUD_FEE_ADDR, SPUD_FEE, HOSKY_POLICY, HOSKY_NAME, WAIVE_HOSKY, hoskyHeld, datumPayout, shownPrice, sellerOf, hex, unhex, blake2b, bech32Decode, bech32Encode, addrBytes, addrString, enc, dec, parseUtxo, prepTraits, poolsOf,
-           traitsFromMetadata, listingDatum, build, buildCancel, buildBuy, exFromEval, listingCost, pdJson, JPG3_SCRIPT, JPG2_SCRIPT, outRefHash, scriptDataHash, assemble, payoutFor, keyAddr };
+           traitsFromMetadata, listingDatum, build, buildCancel, buildBuy, buildCancelOffers, offerInfo, OFFER_SCRIPT, exFromEval, listingCost, pdJson, JPG3_SCRIPT, JPG2_SCRIPT, outRefHash, scriptDataHash, assemble, payoutFor, keyAddr };
 })();
 
 
@@ -1016,6 +1112,7 @@ async function load() {
   $("who").innerHTML = `<span class="ok">Connected</span> - ${nfts.length} Cash Grab${nfts.length === 1 ? "" : "s"} in this wallet`;
   for (const id of ["c2", "c3", "c4", "c6"]) $(id).classList.remove("off");
   loadListings().catch((e) => { $("unlistMsg").innerHTML = `<span class="bad">Couldn't read your WayUp listings:</span> ${esc(e.message || e)}`; });
+  loadOffers().catch((e) => { $("offerMsg").innerHTML = `<span class="bad">Couldn't read your WayUp offers:</span> ${esc(e.message || e)}`; });
   swUpdate();
   render();
 }
@@ -1485,6 +1582,134 @@ $("unlist").onclick = async () => {
     drawListed();
   } catch (e) { m.innerHTML = `<span class="bad">Stopped:</span> ${esc(e.info || e.message || JSON.stringify(e))}`; }
   $("unlist").disabled = !chosenListings().length;
+};
+
+// ---------- cancel all offers (Dec 16): this wallet's WayUp collection offers, any collection. Spud's Toolbox fee:
+// 1 ADA for everyone (HOSKY offers too), once per cancel job - it covers exactly the offers selected when it was paid.
+// Holding 1B+ HOSKY waives it. WayUp's own 1 ADA fee isn't needed for a cancel (checked against the contract), so it's left out.
+let myOffers = [], offSel = null;
+const offPaidKey = () => "toolbox.offerPaid." + CG.hex(changeAddr.slice(29, 57));
+const offPaidSet = () => { try { const j = JSON.parse(localStorage.getItem(offPaidKey()) || "{}"); return Date.now() - (j.t || 0) < 86400e3 ? new Set(j.refs || []) : new Set(); } catch (e) { return new Set(); } };
+const offFeePaid = (os) => { const p = offPaidSet(); return os.length > 0 && os.every((o) => p.has(refOf(o))); };
+const offName = (key) => { const [k, pol] = key.split(":"); const n = pol === CG.POLICY ? "HOSKY Cash Grab" : pol ? pol.slice(0, 8) + "..." : "other"; return k === "jpg2" ? "jpg.store · " + n : n; };
+// Dec 17: leftover jpg.store offers (jpg.store closed May 2026) - listed once from the chain by jpg_offers_index.py
+async function fetchJpgOffers() {
+  for (const u of ["jpg_offers.json", "https://raw.githubusercontent.com/spuds-coder/potatomatic/main/jpg_offers.json"]) {
+    try { const r = await fetch(u + "?" + Date.now()); if (r.ok) return await r.json(); } catch (e) {}
+  }
+  return { offers: [] };
+}
+async function walletKeys() {                // payment key hashes of every address this wallet has used
+  const ks = new Set(), add = (b) => { if (b && [0, 2, 4, 6].includes(b[0] >> 4)) ks.add(CG.hex(b.slice(1, 29))); };
+  add(changeAddr);
+  try { for (const h of (await api.getUsedAddresses()) || []) add(CG.unhex(h)); } catch (e) {}
+  return ks;
+}
+async function loadOffers() {
+  const stake = changeAddr.slice(29, 57); if ((changeAddr[0] >> 4) !== 0) return;
+  const at = CG.addrString(new Uint8Array([0x11, ...CG.unhex(CG.OFFER_SCRIPT), ...stake]));
+  const us = (await kpost("address_utxos", { _addresses: [at], _extended: true })).filter((u) => u.datum_hash);
+  const hs = [...new Set(us.map((u) => u.datum_hash))]; let ds = [];
+  for (let i = 0; i < hs.length; i += 40) ds = ds.concat(await kpost("datum_info", { _datum_hashes: hs.slice(i, i + 40) }));
+  const byH = Object.fromEntries(ds.filter((d) => d.bytes).map((d) => [d.datum_hash, d]));
+  const own = "d8799f581c" + CG.hex(stake);
+  myOffers = us.filter((u) => byH[u.datum_hash] && byH[u.datum_hash].bytes.startsWith(own)).map((u) => {
+    const d = byH[u.datum_hash], info = CG.offerInfo(d.value) || {};
+    const assets = {}; for (const a of u.asset_list || []) (assets[a.policy_id] = assets[a.policy_id] || {})[a.asset_name] = BigInt(a.quantity);
+    return { txHash: u.tx_hash, index: u.tx_index, lovelace: BigInt(u.value), assets, datumHex: d.bytes, datumJson: d.value, policy: info.policy || "", kind: "wayup", key: "wayup:" + (info.policy || "") };
+  });
+  try {                                        // + this wallet's leftover jpg.store offers
+    const [jo, keys] = await Promise.all([fetchJpgOffers(), walletKeys()]);
+    const mine = (jo.offers || []).filter((o) => keys.has(o.owner));
+    const need = [...new Set(mine.filter((o) => !o.db).map((o) => o.dh))]; let jd = [];
+    for (let i = 0; i < need.length; i += 40) jd = jd.concat(await kpost("datum_info", { _datum_hashes: need.slice(i, i + 40) }));
+    const jb = Object.fromEntries(jd.filter((d) => d.bytes).map((d) => [d.datum_hash, d.bytes]));
+    for (const o of mine) {
+      const b = o.db || jb[o.dh]; if (!b || CG.hex(CG.blake2b(CG.unhex(b))) !== o.dh) continue;   // checked against the on-chain hash
+      const v = CG.pdJson(CG.unhex(b)), info = CG.offerInfo(v) || {}, [h, i] = o.ref.split("#");
+      myOffers.push({ txHash: h, index: +i, lovelace: BigInt(o.lv), assets: {}, datumHex: b, datumJson: v, policy: info.policy || "", kind: "jpg2", owner: o.owner, key: "jpg2:" + (info.policy || "") });
+    }
+  } catch (e) {}
+  offSel = null; drawOffers();
+  if (!myOffers.length) $("offerMsg").textContent = "No open WayUp or leftover jpg.store offers from this wallet.";
+}
+function drawOffers() {
+  $("offersBox").classList.toggle("hide", !myOffers.length);
+  if (!myOffers.length) return;
+  const by = new Map();
+  for (const o of myOffers) { if (!by.has(o.key)) by.set(o.key, { n: 0, ada: 0 }); const c = by.get(o.key); c.n++; c.ada += Number(o.lovelace) / 1e6; }
+  if (!offSel) offSel = new Set();
+  for (const p of [...offSel]) if (!by.has(p)) offSel.delete(p);
+  const total = myOffers.reduce((t, o) => t + Number(o.lovelace), 0) / 1e6;
+  $("offersTxt").textContent = `${myOffers.length} offer${myOffers.length === 1 ? "" : "s"} holding ${total.toFixed(1)} ADA in ${by.size} collection${by.size === 1 ? "" : "s"}`;
+  $("offColls").innerHTML = (by.size > 1 ? `<button class="chip${offSel.size === by.size ? " on" : ""}" data-c="*">All</button>` : "") +
+    [...by.entries()].sort((a, b) => b[1].ada - a[1].ada).map(([p, c]) => `<button class="chip${offSel.has(p) ? " on" : ""}" data-c="${p}" aria-pressed="${offSel.has(p)}" title="${esc(p)}">${esc(offName(p))}<small>${c.n} &middot; ${c.ada.toFixed(0)} ADA</small></button>`).join("");
+  const sel = chosenOffers();
+  $("unoffer").textContent = !sel.length ? "Pick collections above" : offSel.size === by.size ? "Cancel all offers" : `Cancel ${sel.length} offer${sel.length === 1 ? "" : "s"}`;
+  $("unoffer").disabled = !sel.length;
+  $("offersFee").innerHTML = !sel.length ? "Tap <b>All</b> or the collections whose offers you want back."
+    : waived() ? `<span class="ok">No Spud's Toolbox fee</span> - you hold 1B+ HOSKY.`
+    : offFeePaid(sel) ? `<span class="ok">Spud's Toolbox fee already paid</span> for these offers - the rest go free.`
+    : `Spud's Toolbox fee: <b>1 ADA</b>, once, for cancelling ${sel.length} offer${sel.length === 1 ? "" : "s"}. Free if you hold 1B HOSKY. The network fee comes out of the offers.`;
+}
+$("offColls").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-c]")?.dataset.c; if (c === undefined) return;
+  const all = [...new Set(myOffers.map((o) => o.key))];
+  if (c === "*") offSel = offSel.size === all.length ? new Set() : new Set(all);
+  else offSel.has(c) ? offSel.delete(c) : offSel.add(c);
+  drawOffers();
+});
+function chosenOffers() { return myOffers.filter((o) => offSel && offSel.has(o.key)); }
+$("unoffer").onclick = async () => {
+  const m = $("offerMsg"); $("unoffer").disabled = true;
+  try {
+    m.textContent = "Building...";
+    const c = await (await fetch(KOIOS + "/cli_protocol_params")).json();
+    const pr = { feeA: c.txFeePerByte, feeB: c.txFeeFixed, coinsPerByte: c.utxoCostPerByte, maxTxSize: c.maxTxSize, costModelV2: c.costModels.PlutusV2,
+      priceMem: c.executionUnitPrices.priceMemory, priceSteps: c.executionUnitPrices.priceSteps, refPerByte: c.minFeeRefScriptCostPerByte, colPct: c.collateralPercentage,
+      maxTxMem: c.maxTxExecutionUnits && c.maxTxExecutionUnits.memory, maxTxSteps: c.maxTxExecutionUnits && c.maxTxExecutionUnits.steps };
+    const tip = Number((await (await fetch(KOIOS + "/tip")).json())[0].abs_slot);
+    // Dec 17: batches only spend offers (the collateral coin isn't spent), so they don't wait on each other -
+    // build, check and sign them one after another in a single press.
+    const lim = (pr.maxTxMem || 16500000) * 0.9, limS = (pr.maxTxSteps || 10000000000) * 0.9;
+    const all = chosenOffers(), spud0 = !waived() && !offFeePaid(all), done = [];
+    let n = Math.min(all.length, 8), batch = 0;
+    while (chosenOffers().length) {
+      const ch = chosenOffers(), kind = ch[0].kind, sel = ch.filter((o) => o.kind === kind), spud = spud0 && batch === 0;   // jpg.store's script won't share a transaction
+      const owners = [...new Set(sel.map((o) => o.owner).filter(Boolean))];
+      const mk = (k, ex) => CG.buildCancelOffers({ offers: sel.slice(0, k), utxos, changeAddr, params: pr, tipSlot: tip, wayupFee: false, spudFee: spud, ex, kind, owners });
+      n = Math.min(n, sel.length); let b = null, retry = false;
+      for (let tries = 0; tries < 8 && n > 0; tries++) {
+        let g; try { g = mk(n); } catch (e) { if (e.message !== "too big") throw e; n = Math.floor(n * 0.75); continue; }
+        m.textContent = `${done.length ? done.map((d) => d.txt).join("\n") + "\n" : ""}Checking the next ${n} offer${n === 1 ? "" : "s"} against ${kind === "jpg2" ? "jpg.store's" : "WayUp's"} offer contract...`;
+        const ev = await kpost("ogmios", { jsonrpc: "2.0", method: "evaluateTransaction", params: { transaction: { cbor: g.txHex } } });
+        if (!ev.result) {                         // offers taken since the list was made show up as orphan redeemers: drop them and retry
+          const bad = new Set(); for (const e of (ev.error && ev.error.data) || []) for (const r of (e.error && e.error.data && e.error.data.extraneousRedeemers) || []) bad.add(r.index);
+          if (bad.size) { const byI = new Map(g.redK), gone = new Set([...bad].map((i) => byI.get(i)));
+            myOffers = myOffers.filter((o) => !gone.has(refOf(o))); drawOffers(); retry = true; break; }
+          throw new Error((kind === "jpg2" ? "jpg.store's" : "WayUp's") + " offer contract would reject this, so nothing was sent. " + JSON.stringify(ev.error || ev).slice(0, 160));
+        }
+        const mem = ev.result.reduce((t, r) => t + r.budget.memory, 0) * 1.15, cpu = ev.result.reduce((t, r) => t + r.budget.cpu, 0) * 1.15;
+        if (mem > lim || cpu > limS) { n = Math.max(1, Math.min(n - 1, Math.floor(n * Math.sqrt(Math.min(lim / mem, limS / cpu)) * 0.95))); continue; }
+        try { b = mk(n, CG.exFromEval(g, ev.result)); } catch (e) { if (e.message !== "too big") throw e; n = Math.floor(n * 0.75); continue; }
+        break;
+      }
+      if (retry) { n = Math.max(n, 1); continue; }
+      if (!b) throw new Error("couldn't fit an offer in one transaction");
+      const left = sel.length - n, txs = batch + 1 + Math.ceil(left / n);
+      m.textContent = `${done.length ? done.map((d) => d.txt).join("\n") + "\n" : ""}Transaction ${batch + 1} of about ${txs}: cancelling ${n} offer${n === 1 ? "" : "s"} - ${(Number(b.refund) / 1e6).toFixed(2)} ADA back to you (network fee ${(Number(b.fee) / 1e6).toFixed(2)} ADA${spud ? " + 1 ADA Spud's Toolbox fee" : ""}). Approve in your wallet - it asks for your stake key's signature too, that's normal for offers.`;
+      let id;
+      try { const w = await api.signTx(b.txHex, true); id = await api.submitTx(CG.assemble(b, w)); }
+      catch (e) { if (!done.length) throw e; m.innerHTML = done.map((d) => d.html).join("\n") + `\n<span class="bad">Stopped at transaction ${batch + 1}:</span> ${esc(e.info || e.message || "")}\nPress the button again for the rest.`; drawOffers(); $("unoffer").disabled = !chosenOffers().length; return; }
+      if (spud) try { localStorage.setItem(offPaidKey(), JSON.stringify({ t: Date.now(), refs: all.map(refOf) })); } catch (e) {}
+      const gone = new Set(sel.slice(0, n));
+      myOffers = myOffers.filter((o) => !gone.has(o));
+      done.push({ txt: `Cancelled ${n} (transaction ${batch + 1}).`, html: `<span class="ok">Cancelled ${n}.</span> <a href="https://cardanoscan.io/transaction/${esc(id)}" target="_blank" rel="noopener">${esc(id.slice(0, 16))}...</a>` });
+      batch++; drawOffers();
+    }
+    m.innerHTML = done.map((d) => d.html).join("\n") + "\nThe ADA lands in your wallet in a minute or two.";
+  } catch (e) { m.innerHTML = `<span class="bad">Stopped:</span> ${esc(e.info || e.message || JSON.stringify(e))}`; }
+  $("unoffer").disabled = !chosenOffers().length;
 };
 
 async function prepare(p, my) {
