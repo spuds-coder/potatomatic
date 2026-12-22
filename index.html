@@ -702,12 +702,15 @@ const CG = (() => {
   /** WayUp offer datum JSON -> {policy, count, price (lovelace)} of what the offer is for. */
   function offerInfo(d) {
     try {
-      let price = 0n, policy = "", count = 0;
+      let price = 0n, policy = "", count = 0, name = "";
       for (const p of d.fields[1].list) for (const e of p.fields[1].map) {
         if (e.k.bytes === "") { for (const f of e.v.fields[1].map) price += BigInt(f.v.int); }
-        else { policy = e.k.bytes; count += Number(e.v.fields[0].int); }
+        else {
+          policy = e.k.bytes; count += Number(e.v.fields[0].int);
+          for (const f of (e.v.fields[1] && e.v.fields[1].map) || []) if (!name && f.k.bytes) name = f.k.bytes;   // Dec 22: an asset name, if the offer is for one NFT
+        }
       }
-      return { policy, count, price };
+      return { policy, count, price, name };
     } catch (e) { return null; }
   }
   // ---------- buy (sweep) WayUp listings. Mirrors WayUp's own buy txs (decoded Dec 12): per listing, output[k] =
@@ -1591,7 +1594,11 @@ let myOffers = [], offSel = null;
 const offPaidKey = () => "toolbox.offerPaid." + CG.hex(changeAddr.slice(29, 57));
 const offPaidSet = () => { try { const j = JSON.parse(localStorage.getItem(offPaidKey()) || "{}"); return Date.now() - (j.t || 0) < 86400e3 ? new Set(j.refs || []) : new Set(); } catch (e) { return new Set(); } };
 const offFeePaid = (os) => { const p = offPaidSet(); return os.length > 0 && os.every((o) => p.has(refOf(o))); };
-const offName = (key) => { const [k, pol] = key.split(":"); const n = pol === CG.POLICY ? "HOSKY Cash Grab" : pol ? pol.slice(0, 8) + "..." : "other"; return k === "jpg2" ? "jpg.store · " + n : n; };
+// Dec 22: readable names - a per-NFT offer carries the NFT's name ("SpaceBud1234" -> "SpaceBud"); collection-wide
+// offers only carry the policy, so those still show its first characters
+const nameOf = (hx) => { let t = ""; try { t = new TextDecoder("utf-8", { fatal: true }).decode(CG.unhex(hx.startsWith("000de140") ? hx.slice(8) : hx)); } catch (e) {} t = t.replace(/[#\s_-]*\d+\s*$/, "").trim(); return /^[\x20-\x7e]{2,}$/.test(t) ? t : ""; };
+let offNames = {};
+const offName = (key) => { const [k, pol] = key.split(":"); const n = pol === CG.POLICY ? "HOSKY Cash Grab" : offNames[key] || (pol ? pol.slice(0, 8) + "..." : "other"); return k === "jpg2" ? "jpg.store · " + n : n; };
 // Dec 17: leftover jpg.store offers (jpg.store closed May 2026) - listed once from the chain by jpg_offers_index.py
 async function fetchJpgOffers() {
   for (const u of ["jpg_offers.json", "https://raw.githubusercontent.com/spuds-coder/potatomatic/main/jpg_offers.json"]) {
@@ -1616,7 +1623,7 @@ async function loadOffers() {
   myOffers = us.filter((u) => byH[u.datum_hash] && byH[u.datum_hash].bytes.startsWith(own)).map((u) => {
     const d = byH[u.datum_hash], info = CG.offerInfo(d.value) || {};
     const assets = {}; for (const a of u.asset_list || []) (assets[a.policy_id] = assets[a.policy_id] || {})[a.asset_name] = BigInt(a.quantity);
-    return { txHash: u.tx_hash, index: u.tx_index, lovelace: BigInt(u.value), assets, datumHex: d.bytes, datumJson: d.value, policy: info.policy || "", kind: "wayup", key: "wayup:" + (info.policy || "") };
+    return { txHash: u.tx_hash, index: u.tx_index, lovelace: BigInt(u.value), assets, datumHex: d.bytes, datumJson: d.value, policy: info.policy || "", aname: info.name || "", kind: "wayup", key: "wayup:" + (info.policy || "") };
   });
   try {                                        // + this wallet's leftover jpg.store offers
     const [jo, keys] = await Promise.all([fetchJpgOffers(), walletKeys()]);
@@ -1627,7 +1634,7 @@ async function loadOffers() {
     for (const o of mine) {
       const b = o.db || jb[o.dh]; if (!b || CG.hex(CG.blake2b(CG.unhex(b))) !== o.dh) continue;   // checked against the on-chain hash
       const v = CG.pdJson(CG.unhex(b)), info = CG.offerInfo(v) || {}, [h, i] = o.ref.split("#");
-      myOffers.push({ txHash: h, index: +i, lovelace: BigInt(o.lv), assets: {}, datumHex: b, datumJson: v, policy: info.policy || "", kind: "jpg2", owner: o.owner, key: "jpg2:" + (info.policy || "") });
+      myOffers.push({ txHash: h, index: +i, lovelace: BigInt(o.lv), assets: {}, datumHex: b, datumJson: v, policy: info.policy || "", aname: info.name || "", kind: "jpg2", owner: o.owner, key: "jpg2:" + (info.policy || "") });
     }
   } catch (e) {}
   offSel = null; drawOffers();
@@ -1637,7 +1644,8 @@ function drawOffers() {
   $("offersBox").classList.toggle("hide", !myOffers.length);
   if (!myOffers.length) return;
   const by = new Map();
-  for (const o of myOffers) { if (!by.has(o.key)) by.set(o.key, { n: 0, ada: 0 }); const c = by.get(o.key); c.n++; c.ada += Number(o.lovelace) / 1e6; }
+  for (const o of myOffers) { if (!by.has(o.key)) by.set(o.key, { n: 0, ada: 0 }); const c = by.get(o.key); c.n++; c.ada += Number(o.lovelace) / 1e6;
+    if (o.aname && !offNames[o.key]) { const nm = nameOf(o.aname); if (nm) offNames[o.key] = nm; } }
   if (!offSel) offSel = new Set();
   for (const p of [...offSel]) if (!by.has(p)) offSel.delete(p);
   const total = myOffers.reduce((t, o) => t + Number(o.lovelace), 0) / 1e6;
