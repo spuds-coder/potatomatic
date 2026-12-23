@@ -1606,7 +1606,12 @@ const nameOf = (hx) => { let t = ""; try { t = new TextDecoder("utf-8", { fatal:
 let offNames = {};
 const offName = (key) => { const [k, pol] = key.split(":"); const n = pol === CG.POLICY ? "HOSKY Cash Grab" : offNames[key] || (pol ? pol.slice(0, 8) + "..." : "other"); return k === "jpg2" ? "jpg.store · " + n : n; };
 // Dec 17: leftover jpg.store offers (jpg.store closed May 2026) - listed once from the chain by jpg_offers_index.py
+let jpgCache = null;
 async function fetchJpgOffers() {
+  if (jpgCache && Date.now() - jpgCache.t < 300e3) return jpgCache.j;
+  const j = await fetchJpgOffers0(); if ((j.offers || []).length) jpgCache = { t: Date.now(), j }; return j;
+}
+async function fetchJpgOffers0() {
   for (const u of ["jpg_offers.json", "https://raw.githubusercontent.com/spuds-coder/potatomatic/main/jpg_offers.json"]) {
     try { const r = await fetch(u + "?" + Date.now()); if (r.ok) return await r.json(); } catch (e) {}
   }
@@ -1656,7 +1661,7 @@ async function findOffers(stakes, keys) {
 // ---------- Dec 22: Check any wallet (read-only): addresses, stake addresses or $handles -> their open offers
 async function peekKeys(raw) {
   const stakes = new Set(), keys = new Set(), notes = [];
-  for (let t of raw.split(/[\s,]+/).filter(Boolean)) {
+  for (let t of (Array.isArray(raw) ? raw : raw.split(/[\s,]+/).filter(Boolean))) {
     const h = handleName(t);
     if (h !== null) {
       if (!handles[h] || handles[h].pending) { handles[h] = { pending: true }; await lookupHandle(h); }
@@ -1671,24 +1676,37 @@ async function peekKeys(raw) {
   }
   return { stakes: [...stakes], keys, notes: [...new Set(notes)] };
 }
+// Dec 22: one result per pasted wallet (numbered), so it's clear which one holds the offers
+const peekLabel = (t) => t.startsWith("$") ? t : t.length > 22 ? t.slice(0, 12) + "..." + t.slice(-6) : t;
+function peekSummary(found) {
+  const by = new Map();
+  for (const o of found) { if (!by.has(o.key)) by.set(o.key, { n: 0, ada: 0 }); const c = by.get(o.key); c.n++; c.ada += Number(o.lovelace) / 1e6;
+    if (o.aname && !offNames[o.key]) { const nm = nameOf(o.aname); if (nm) offNames[o.key] = nm; } }
+  const total = found.reduce((t, o) => t + Number(o.lovelace), 0) / 1e6;
+  return { total, lines: [...by.entries()].sort((a, b) => b[1].ada - a[1].ada).map(([k, c]) => `&middot; ${esc(offName(k))}: ${c.n} offer${c.n === 1 ? "" : "s"}, ${c.ada.toFixed(1)} ADA`) };
+}
 $("peekGo").addEventListener("click", async () => {
-  const raw = $("peekIn").value.trim(), out = $("peekOut");
-  if (!raw) { out.textContent = "Paste an address, stake address or $handle first."; return; }
+  const items = $("peekIn").value.trim().split(/[\s,]+/).filter(Boolean), out = $("peekOut");
+  if (!items.length) { out.textContent = "Paste an address, stake address or $handle first."; return; }
   out.textContent = "Checking..."; $("peekGo").disabled = true;
   try {
-    const { stakes, keys, notes } = await peekKeys(raw);
-    if (!stakes.length && !keys.size) { out.innerHTML = esc(notes.join("\n") || "Nothing to check."); return; }
-    const found = await findOffers(stakes, keys);
-    const by = new Map();
-    for (const o of found) { if (!by.has(o.key)) by.set(o.key, { n: 0, ada: 0 }); const c = by.get(o.key); c.n++; c.ada += Number(o.lovelace) / 1e6;
-      if (o.aname && !offNames[o.key]) { const nm = nameOf(o.aname); if (nm) offNames[o.key] = nm; } }
-    const total = found.reduce((t, o) => t + Number(o.lovelace), 0) / 1e6;
-    out.innerHTML = (found.length
-      ? `<b>${found.length} open offer${found.length === 1 ? "" : "s"} holding ${total.toFixed(1)} ADA</b>\n` +
-        [...by.entries()].sort((a, b) => b[1].ada - a[1].ada).map(([k, c]) => `&middot; ${esc(offName(k))}: ${c.n} offer${c.n === 1 ? "" : "s"}, ${c.ada.toFixed(1)} ADA`).join("\n") +
-        `\n<span class="mute">To cancel them and get the ADA back, connect that wallet at the top right.</span>`
-      : `<span class="ok">No open WayUp or leftover jpg.store offers found.</span>`) +
-      (notes.length ? `\n<span class="mute">${esc(notes.join("\n"))}</span>` : "");
+    const blocks = [], allNotes = [];
+    let withOffers = 0;
+    for (let i = 0; i < items.length; i++) {
+      const tag = items.length > 1 ? `<b>Wallet ${i + 1}</b> <span class="mute">(${esc(peekLabel(items[i]))})</span>: ` : "";
+      const { stakes, keys, notes } = await peekKeys([items[i]]);
+      allNotes.push(...notes);
+      if (!stakes.length && !keys.size) { blocks.push(tag + `<span class="bad">${esc(notes[notes.length - 1] || "couldn't read this one")}</span>`); continue; }
+      const found = await findOffers(stakes, keys);
+      if (!found.length) { blocks.push(tag + `<span class="ok">no open offers</span>`); continue; }
+      withOffers++;
+      const sm = peekSummary(found);
+      blocks.push(tag + `<b>${found.length} open offer${found.length === 1 ? "" : "s"} holding ${sm.total.toFixed(1)} ADA</b>\n` + sm.lines.join("\n"));
+    }
+    const extra = [...new Set(allNotes.filter((n) => /stake address/.test(n)))];
+    out.innerHTML = blocks.join("\n\n") +
+      (withOffers ? `\n\n<span class="mute">To cancel them and get the ADA back, connect ${items.length > 1 ? "that" : "this"} wallet at the top right.</span>` : "") +
+      (extra.length ? `\n<span class="mute">${esc(extra.join("\n"))}</span>` : "");
   } catch (e) { out.innerHTML = `<span class="bad">Couldn't check:</span> ${esc(e.message || e)}`; }
   finally { $("peekGo").disabled = false; }
 });
