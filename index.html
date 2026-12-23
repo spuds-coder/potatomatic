@@ -268,6 +268,12 @@ progress{width:100%;height:10px}
     <button class="go" id="unoffer">Cancel all offers</button>
   </div>
   <div class="mute" id="offerMsg" role="status" style="white-space:pre-wrap;margin-top:6px"></div>
+  <div style="margin-top:14px;pointer-events:auto">
+    <b>Check any wallet</b>
+    <p class="mute" style="margin:2px 0 6px">Paste an address or $handle to see its open offers - read-only, nothing to sign, no wallet or seed phrase needed. Several at once? Separate them with spaces.</p>
+    <div class="row" style="gap:6px;flex-wrap:nowrap"><input id="peekIn" placeholder="addr1..., stake1... or $handle" aria-label="Wallet address or handle to check" style="flex:1;min-width:0"><button id="peekGo">Check</button></div>
+    <div id="peekOut" role="status" style="white-space:pre-wrap;margin-top:6px"></div>
+  </div>
 </section></div></section>
 
 
@@ -1614,19 +1620,27 @@ async function walletKeys() {                // payment key hashes of every addr
 }
 async function loadOffers() {
   const stake = changeAddr.slice(29, 57); if ((changeAddr[0] >> 4) !== 0) return;
-  const at = CG.addrString(new Uint8Array([0x11, ...CG.unhex(CG.OFFER_SCRIPT), ...stake]));
-  const us = (await kpost("address_utxos", { _addresses: [at], _extended: true })).filter((u) => u.datum_hash);
+  myOffers = await findOffers([CG.hex(stake)], await walletKeys());
+  offSel = null; drawOffers();
+  if (!myOffers.length) $("offerMsg").textContent = "No open WayUp or leftover jpg.store offers from this wallet.";
+}
+// Dec 22: offers owned by these stake keys (WayUp) and payment keys (leftover jpg.store) - used for the connected
+// wallet and, read-only, for "Check any wallet"
+async function findOffers(stakes, keys) {
+  const out = [];
+  const ats = stakes.map((st) => CG.addrString(new Uint8Array([0x11, ...CG.unhex(CG.OFFER_SCRIPT), ...CG.unhex(st)])));
+  const us = ats.length ? (await kpost("address_utxos", { _addresses: ats, _extended: true })).filter((u) => u.datum_hash) : [];
   const hs = [...new Set(us.map((u) => u.datum_hash))]; let ds = [];
   for (let i = 0; i < hs.length; i += 40) ds = ds.concat(await kpost("datum_info", { _datum_hashes: hs.slice(i, i + 40) }));
   const byH = Object.fromEntries(ds.filter((d) => d.bytes).map((d) => [d.datum_hash, d]));
-  const own = "d8799f581c" + CG.hex(stake);
-  myOffers = us.filter((u) => byH[u.datum_hash] && byH[u.datum_hash].bytes.startsWith(own)).map((u) => {
+  const owns = stakes.map((st) => "d8799f581c" + st);
+  out.push(...us.filter((u) => byH[u.datum_hash] && owns.some((o) => byH[u.datum_hash].bytes.startsWith(o))).map((u) => {
     const d = byH[u.datum_hash], info = CG.offerInfo(d.value) || {};
     const assets = {}; for (const a of u.asset_list || []) (assets[a.policy_id] = assets[a.policy_id] || {})[a.asset_name] = BigInt(a.quantity);
     return { txHash: u.tx_hash, index: u.tx_index, lovelace: BigInt(u.value), assets, datumHex: d.bytes, datumJson: d.value, policy: info.policy || "", aname: info.name || "", kind: "wayup", key: "wayup:" + (info.policy || "") };
-  });
-  try {                                        // + this wallet's leftover jpg.store offers
-    const [jo, keys] = await Promise.all([fetchJpgOffers(), walletKeys()]);
+  }));
+  try {                                        // + leftover jpg.store offers made with these payment keys
+    const jo = keys.size ? await fetchJpgOffers() : { offers: [] };
     const mine = (jo.offers || []).filter((o) => keys.has(o.owner));
     const need = [...new Set(mine.filter((o) => !o.db).map((o) => o.dh))]; let jd = [];
     for (let i = 0; i < need.length; i += 40) jd = jd.concat(await kpost("datum_info", { _datum_hashes: need.slice(i, i + 40) }));
@@ -1634,12 +1648,51 @@ async function loadOffers() {
     for (const o of mine) {
       const b = o.db || jb[o.dh]; if (!b || CG.hex(CG.blake2b(CG.unhex(b))) !== o.dh) continue;   // checked against the on-chain hash
       const v = CG.pdJson(CG.unhex(b)), info = CG.offerInfo(v) || {}, [h, i] = o.ref.split("#");
-      myOffers.push({ txHash: h, index: +i, lovelace: BigInt(o.lv), assets: {}, datumHex: b, datumJson: v, policy: info.policy || "", aname: info.name || "", kind: "jpg2", owner: o.owner, key: "jpg2:" + (info.policy || "") });
+      out.push({ txHash: h, index: +i, lovelace: BigInt(o.lv), assets: {}, datumHex: b, datumJson: v, policy: info.policy || "", aname: info.name || "", kind: "jpg2", owner: o.owner, key: "jpg2:" + (info.policy || "") });
     }
   } catch (e) {}
-  offSel = null; drawOffers();
-  if (!myOffers.length) $("offerMsg").textContent = "No open WayUp or leftover jpg.store offers from this wallet.";
+  return out;
 }
+// ---------- Dec 22: Check any wallet (read-only): addresses, stake addresses or $handles -> their open offers
+async function peekKeys(raw) {
+  const stakes = new Set(), keys = new Set(), notes = [];
+  for (let t of raw.split(/[\s,]+/).filter(Boolean)) {
+    const h = handleName(t);
+    if (h !== null) {
+      if (!handles[h] || handles[h].pending) { handles[h] = { pending: true }; await lookupHandle(h); }
+      if (handles[h].err || !handles[h].addr) { notes.push(handles[h].err || "No ADA Handle called $" + h + "."); continue; }
+      t = handles[h].addr;
+    }
+    let b; try { b = CG.addrBytes(t); } catch (e) { notes.push(`"${t.slice(0, 20)}..." isn't a Cardano address.`); continue; }
+    const ty = b[0] >> 4;
+    if (ty === 14) { stakes.add(CG.hex(b.slice(1, 29))); notes.push("A stake address finds WayUp offers. For leftover jpg.store offers, also paste the receive address you used on jpg.store (addr1...)."); continue; }
+    if ([0, 2, 4, 6].includes(ty)) keys.add(CG.hex(b.slice(1, 29)));
+    if ([0, 1].includes(ty)) stakes.add(CG.hex(b.slice(29, 57)));
+  }
+  return { stakes: [...stakes], keys, notes: [...new Set(notes)] };
+}
+$("peekGo").addEventListener("click", async () => {
+  const raw = $("peekIn").value.trim(), out = $("peekOut");
+  if (!raw) { out.textContent = "Paste an address, stake address or $handle first."; return; }
+  out.textContent = "Checking..."; $("peekGo").disabled = true;
+  try {
+    const { stakes, keys, notes } = await peekKeys(raw);
+    if (!stakes.length && !keys.size) { out.innerHTML = esc(notes.join("\n") || "Nothing to check."); return; }
+    const found = await findOffers(stakes, keys);
+    const by = new Map();
+    for (const o of found) { if (!by.has(o.key)) by.set(o.key, { n: 0, ada: 0 }); const c = by.get(o.key); c.n++; c.ada += Number(o.lovelace) / 1e6;
+      if (o.aname && !offNames[o.key]) { const nm = nameOf(o.aname); if (nm) offNames[o.key] = nm; } }
+    const total = found.reduce((t, o) => t + Number(o.lovelace), 0) / 1e6;
+    out.innerHTML = (found.length
+      ? `<b>${found.length} open offer${found.length === 1 ? "" : "s"} holding ${total.toFixed(1)} ADA</b>\n` +
+        [...by.entries()].sort((a, b) => b[1].ada - a[1].ada).map(([k, c]) => `&middot; ${esc(offName(k))}: ${c.n} offer${c.n === 1 ? "" : "s"}, ${c.ada.toFixed(1)} ADA`).join("\n") +
+        `\n<span class="mute">To cancel them and get the ADA back, connect that wallet at the top right.</span>`
+      : `<span class="ok">No open WayUp or leftover jpg.store offers found.</span>`) +
+      (notes.length ? `\n<span class="mute">${esc(notes.join("\n"))}</span>` : "");
+  } catch (e) { out.innerHTML = `<span class="bad">Couldn't check:</span> ${esc(e.message || e)}`; }
+  finally { $("peekGo").disabled = false; }
+});
+$("peekIn").addEventListener("keydown", (e) => { if (e.key === "Enter") $("peekGo").click(); });
 function drawOffers() {
   $("offersBox").classList.toggle("hide", !myOffers.length);
   if (!myOffers.length) return;
