@@ -75,7 +75,7 @@ html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#
 </style>
 <details class="wpill" id="wpill"><summary id="wpillSum">Connect wallet</summary><div id="wpillList"></div></details>
 <details class="menu" id="menu"><summary>Menu &#9662;</summary>
-  <nav><a href="#find">Find matching cash grabs</a><hr><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a><hr><a href="#unlist-all">Unlist All</a><a href="#semi-useless-data">semi useless data</a></nav>
+  <nav><a href="#find">Find matching cash grabs</a><a href="#find-errors">Find real errors</a><hr><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a><hr><a href="#unlist-all">Unlist All</a><a href="#semi-useless-data">semi useless data</a></nav>
 </details>
 <div class="wrap">
 <header class="hero">
@@ -989,6 +989,10 @@ function renderMGrp() {
   $("mpicked").textContent = picked.length ? "Picked: " + picked.join(", ") : "";
 }
 $("mgrp").onclick = (e) => { const b = e.target.closest("[data-g]"); if (!b) return; mgroup = b.dataset.g; try { localStorage.setItem("potatomatic.group", mgroup); } catch (er) {} renderMFilt(); };
+// Dec 23: menu links open Find on the matching tab ("Find real errors" -> Errors, "Find matching cash grabs" -> Pools)
+function goErrors() { const g = ({ "#find-errors": "Errors", "#find": "Pools" })[location.hash]; if (!g) return; mgroup = g; try { localStorage.setItem("potatomatic.group", mgroup); } catch (er) {} renderMFilt(); $("find").scrollIntoView({ block: "start" }); }
+window.addEventListener("hashchange", goErrors); setTimeout(goErrors, 0);
+document.addEventListener("click", (e) => { if (e.target.closest('a[href="#find-errors"],a[href="#find"]')) setTimeout(goErrors, 0); });   // tapped again while already there
 function renderMFilt() { renderMGrp(); $("mfilt").innerHTML = MGROUPS[mgroup]().map((p) => `<button class="chip${mfilt[p] === 1 ? " on" : mfilt[p] === -1 ? " no" : ""}" data-m="${p}">${mfilt[p] === -1 ? "not " : ""}${p}${FLOORS[p] ? `<span class="fl">floor ${FLOORS[p].toFixed(1)} ₳</span>` : ""}</button>`).join(""); }
 $("mfilt").onclick = (e) => { const b = e.target.closest("[data-m]"); const p = b && b.dataset.m; if (!p) return; mfilt[p] = mfilt[p] === 1 ? 0 : 1; renderMFilt(); remember(); render(); };
 for (const id of ["mmax", "mkind", "mmin"]) { $(id).oninput = $(id).onchange = () => { remember(); render(); }; }
