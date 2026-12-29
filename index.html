@@ -1225,7 +1225,7 @@ async function pictureOf(cid, serial) {           // a copy the canvas is allowe
   return null;
 }
 async function gridCanvas() {
-  const list = gridList(), T = 160, cols = Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 2.2)))), rows = Math.ceil(list.length / cols);
+  const list = gridList(), T = list.length > 300 ? 96 : list.length > 120 ? 128 : 160, cols = Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 2.2)))), rows = Math.ceil(list.length / cols);
   const cv = document.createElement("canvas"); cv.width = cols * T; cv.height = rows * T;
   const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
   let missing = 0;
@@ -1239,12 +1239,19 @@ async function gridCanvas() {
 }
 $("gridCopy").onclick = async () => {
   $("gridMsg").textContent = "Building the picture (waits for images to finish loading)...";
+  // Dec 28: hand the clipboard a promise straight away - browsers only allow copying for a few seconds after the
+  // click, and big grids take longer than that to build
+  let missing = 0;
+  const pngP = gridCanvas().then(({ cv, missing: m }) => { missing = m; return new Promise((ok) => cv.toBlob(ok, "image/png")); });
   try {
-    const { cv, missing } = await gridCanvas();
-    const blob = await new Promise((ok) => cv.toBlob(ok, "image/png"));
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": pngP })]);
     $("gridMsg").textContent = "Copied - paste it anywhere." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
-  } catch (e) { $("gridMsg").textContent = "Your browser blocked copying the picture - use Save PNG instead."; }
+  } catch (e) {
+    try {                                    // older browsers: no promise support - try the finished picture
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": await pngP })]);
+      $("gridMsg").textContent = "Copied - paste it anywhere.";
+    } catch (e2) { $("gridMsg").textContent = "Your browser blocked copying the picture - use Save PNG instead (you can drag the saved file into Discord or X)."; }
+  }
 };
 $("gridSave").onclick = async () => {
   $("gridMsg").textContent = "Building the picture...";
