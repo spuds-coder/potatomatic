@@ -209,14 +209,23 @@ progress{width:100%;height:10px}
    <label class="f" for="to">Send them to</label>
    <input class="addr" id="to" placeholder="addr1q... or $handle" spellcheck="false" autocomplete="off">
    <div class="mute" id="toNote"></div>
+   <button class="mini" id="showFilt" style="margin-top:10px">&#128444;&#65039; Show filtered</button>
   </div>
   <div class="face back" id="back">
    <div class="hd"><h2><span class="n" id="n2b">2</span>Sort n Send <span class="mute" style="font-weight:600;font-size:15px">many wallets</span></h2><button class="mini on" id="oneBtn">&#128260; Just one wallet</button></div>
    <p class="mute" style="margin:0 0 4px">Each wallet gets its own pools - handy when your wallets are staked to different rug pools.</p>
    <div id="routes"></div>
    <button class="mini" id="addRoute" style="margin-top:10px">+ Add another wallet</button>
+   <button class="mini" id="showFilt2" style="margin-top:10px">&#128444;&#65039; Show filtered</button>
   </div>
  </div>
+</section>
+
+<section class="card" id="cGrid" hidden>
+  <div class="hd"><h2>&#128444;&#65039; Filtered Cash Grabs <span class="mute" id="gridN" style="font-weight:600;font-size:15px"></span></h2><button class="mini" id="gridClose">Close</button></div>
+  <p class="mute" style="margin:0 0 8px">The ones your Sort n Send filters pick. Copy the grid as one picture to paste anywhere, or save it.</p>
+  <div class="row" style="margin-bottom:10px"><button class="mini" id="gridCopy">&#128203; Copy image</button><button class="mini" id="gridSave">&#11015;&#65039; Save PNG</button><button class="mini" id="gridNums">#&#65039;&#8419; Copy numbers</button><label class="mute" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="gridLbl" checked style="width:18px;min-height:18px"> numbers on tiles</label><span class="mute" id="gridMsg"></span></div>
+  <div id="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px"></div>
 </section>
 
 <section class="card off" id="c3">
@@ -1160,22 +1169,120 @@ $("wallets").addEventListener("click", async (e) => {
   } catch (err) { $("who").innerHTML = `<span class="bad">Couldn't connect:</span> ${esc(err.info || err.message || err)}`; }
 });
 
+// Dec 28: "Show filtered" - a grid of the Cash Grabs the Sort n Send filters pick, copyable as one picture
+function imgOf(md, hex) {
+  try {
+    let node = md && (md["721"] || md[721] || md); node = node && (node[CG.POLICY] || node);
+    const a = node[new TextDecoder().decode(CG.unhex(hex))] || node[hex] || {};
+    let im = a.image; if (Array.isArray(im)) im = im.join("");
+    return String(im || "").replace(/^ipfs:\/\//, "").replace(/^ipfs\//, "");
+  } catch (e) { return ""; }
+}
+// Dec 28: thumbnails through images.weserv.nl (fetches from IPFS once, resizes to 160px, caches, sends CORS) - the
+// originals are huge PNGs and IPFS is slow; plain gateways are the fallback
+// hosky.io's own copy of every Cash Grab: small WebP (~8 KB) on a fast image server - first choice
+const HOSKYIMG = (serial, cid) => `https://assets.hosky.io/images/cg/${serial}_${cid}.webp`;
+const THUMB = (cid) => "https://images.weserv.nl/?url=" + encodeURIComponent("ipfs.io/ipfs/" + cid) + "&w=160&h=160&fit=cover&output=png";
+const GATES = ["https://ipfs.io/ipfs/", "https://dweb.link/ipfs/", "https://w3s.link/ipfs/", "https://4everland.io/ipfs/",
+               "https://ipfs.filebase.io/ipfs/", "https://gateway.pinata.cloud/ipfs/"];
+const gridList = () => {            // same pool rules as Sort n Send, but doesn't need a "send to" address yet
+  const sendPools = routes().filter((r) => r.pools.length).flatMap((r) => r.pools);
+  const excl = cfg.excl.filter((p) => !sendPools.includes(p));
+  return nfts.filter((n) => !(n.noTraits || (n.newTrait && !cfg.loose) || n.unsure.some((p) => sendPools.includes(p) || excl.includes(p)))
+    && n.pools.some((p) => sendPools.includes(p)) && !(excl.length && n.pools.some((p) => excl.includes(p))));
+};
+function drawGrid() {
+  if ($("cGrid").hidden) return;
+  const list = gridList();
+  $("gridN").textContent = list.length ? `(${list.length})` : "";
+  $("grid").innerHTML = list.length ? list.map((n) => `<figure style="margin:0;position:relative;aspect-ratio:1;background:var(--line);border-radius:6px;overflow:hidden" title="#${n.serial}">
+      ${n.img ? `<img src="${HOSKYIMG(n.serial, n.img)}" data-g="-2" data-cid="${n.img}" loading="lazy" alt="Cash Grab #${n.serial}" style="width:100%;height:100%;object-fit:cover;display:block">` : ""}
+      <figcaption class="gl" style="position:absolute;left:0;right:0;bottom:0;font-size:10px;line-height:1.3;text-align:center;background:#000a;color:#fff;${$("gridLbl").checked ? "" : "display:none"}">#${n.serial}</figcaption></figure>`).join("")
+    : `<p class="mute">Nothing picked yet - choose pools to send above.</p>`;
+}
+$("grid").addEventListener("error", (e) => {        // slow or missing on one IPFS gateway: try the next
+  const im = e.target; if (im.tagName !== "IMG") return;
+  const g = +im.dataset.g + 1; if (g < GATES.length) { im.dataset.g = g; im.src = g < 0 ? THUMB(im.dataset.cid) : GATES[g] + im.dataset.cid; }
+}, true);
+$("showFilt").onclick = () => { $("cGrid").hidden = false; drawGrid(); $("cGrid").scrollIntoView({ behavior: "smooth", block: "start" }); };
+$("showFilt2").onclick = () => $("showFilt").onclick();
+$("gridClose").onclick = () => { $("cGrid").hidden = true; };
+$("gridLbl").onchange = () => document.querySelectorAll("#grid .gl").forEach((c) => (c.style.display = $("gridLbl").checked ? "" : "none"));
+$("gridNums").onclick = async () => {
+  const t = gridList().map((n) => "#" + n.serial).join(" ");
+  try { await navigator.clipboard.writeText(t); $("gridMsg").textContent = "Numbers copied."; } catch (e) { $("gridMsg").textContent = t; }
+};
+const picCache = {};
+async function pictureOf(cid, serial) {           // a copy the canvas is allowed to use: first gateway that answers with CORS
+  if (picCache[cid]) return picCache[cid];
+  for (const url of [HOSKYIMG(serial, cid), THUMB(cid), ...GATES.map((gw) => gw + cid)]) {
+    try {
+      const r = await Promise.race([fetch(url, { mode: "cors" }), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15000))]);
+      if (!r.ok) continue;
+      return (picCache[cid] = await createImageBitmap(await r.blob()));
+    } catch (e) {}
+  }
+  return null;
+}
+async function gridCanvas() {
+  const list = gridList(), T = 160, cols = Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 2.2)))), rows = Math.ceil(list.length / cols);
+  const cv = document.createElement("canvas"); cv.width = cols * T; cv.height = rows * T;
+  const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
+  let missing = 0;
+  const pics = await Promise.all(list.map((n) => n.img ? pictureOf(n.img, n.serial) : null));
+  list.forEach((n, i) => {
+    const x = (i % cols) * T, y = Math.floor(i / cols) * T, im = pics[i];
+    if (im) g.drawImage(im, x + 2, y + 2, T - 4, T - 4); else missing++;
+    if ($("gridLbl").checked) { g.fillStyle = "#000a"; g.fillRect(x + 2, y + T - 22, T - 4, 20); g.fillStyle = "#fff"; g.font = "bold 14px system-ui,sans-serif"; g.textAlign = "center"; g.fillText("#" + n.serial, x + T / 2, y + T - 7); }
+  });
+  return { cv, missing };
+}
+$("gridCopy").onclick = async () => {
+  $("gridMsg").textContent = "Building the picture (waits for images to finish loading)...";
+  try {
+    const { cv, missing } = await gridCanvas();
+    const blob = await new Promise((ok) => cv.toBlob(ok, "image/png"));
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    $("gridMsg").textContent = "Copied - paste it anywhere." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
+  } catch (e) { $("gridMsg").textContent = "Your browser blocked copying the picture - use Save PNG instead."; }
+};
+$("gridSave").onclick = async () => {
+  $("gridMsg").textContent = "Building the picture...";
+  try {
+    const { cv, missing } = await gridCanvas();
+    const a = document.createElement("a"); a.download = "cash-grabs.png"; a.href = cv.toDataURL("image/png"); a.click();
+    $("gridMsg").textContent = "Saved." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
+  } catch (e) { $("gridMsg").textContent = "Couldn't build the picture: " + (e.message || e); }
+};
+
 async function load() {
   utxos = ((await api.getUtxos()) || []).map(CG.parseUtxo);
   const names = [...new Set(utxos.filter((u) => u.plain).flatMap((u) => Object.keys(u.assets[CG.POLICY] || {})))];
-  const traits = {};
-  for (let i = 0; i < names.length; i += 10) {
-    const r = await fetch(KOIOS + "/asset_info", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ _asset_list: names.slice(i, i + 10).map((x) => [CG.POLICY, x]) }) });
-    if (!r.ok) throw new Error("chain data answered " + r.status);
-    for (const a of await r.json()) traits[a.asset_name] = CG.traitsFromMetadata(a.minting_tx_metadata, a.asset_name);
-  }
+  const traits = {}, imgs = {};
+  // Dec 28: 40 per request (Koios caps the request at 5 KB) and 4 requests at a time, with a progress count -
+  // big wallets used to take minutes at 10 per request one after another
+  const chunks = []; for (let i = 0; i < names.length; i += 40) chunks.push(names.slice(i, i + 40));
+  let done = 0;
+  const fetchChunk = async (part) => {
+    for (let tryN = 0; ; tryN++) {
+      const r = await fetch(KOIOS + "/asset_info", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ _asset_list: part.map((x) => [CG.POLICY, x]) }) });
+      if (r.ok) { for (const a of await r.json()) { traits[a.asset_name] = CG.traitsFromMetadata(a.minting_tx_metadata, a.asset_name); imgs[a.asset_name] = imgOf(a.minting_tx_metadata, a.asset_name); } break; }
+      if ((r.status === 429 || r.status >= 500) && tryN < 4) { await new Promise((ok) => setTimeout(ok, 1500 * (tryN + 1))); continue; }
+      throw new Error("chain data answered " + r.status);
+    }
+    done += part.length;
+    const ad = CG.addrString(changeAddr);
+    $("who").textContent = `Connected ${ad.slice(0, 12)}...${ad.slice(-6)} - reading your Cash Grabs... ${done} of ${names.length}`;
+  };
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(4, chunks.length) }, async () => { while (next < chunks.length) await fetchChunk(chunks[next++]); }));
   nfts = names.map((h) => {
     const nm = new TextDecoder().decode(CG.unhex(h)), m = nm.match(/(\d+)\s*$/), serial = m ? +m[1] : 0, tr = traits[h] || {};
     const r = CG.poolsOf(tr, T, serial), ps = new Set();
     for (const p of r.pools) ps.add(MERGE[p] || p);
     const unsure = r.unsure.map((p) => MERGE[p] || p);
-    return { hex: h, serial, pools: [...ps].filter((p) => !RETIRED.includes(p)), unsure, noTraits: !Object.keys(tr).length, newTrait: r.unknown.length > 0 };
+    return { hex: h, serial, img: imgs[h] || "", pools: [...ps].filter((p) => !RETIRED.includes(p)), unsure, noTraits: !Object.keys(tr).length, newTrait: r.unknown.length > 0 };
   }).sort((a, b) => a.serial - b.serial);
   $("who").innerHTML = `<span class="ok">Connected</span> - ${nfts.length} Cash Grab${nfts.length === 1 ? "" : "s"} in this wallet`;
   for (const id of ["c2", "c3", "c4", "c6"]) $(id).classList.remove("off");
@@ -1528,6 +1635,7 @@ function render() {
   const pay = Number(CG.payoutFor(cfg.price)) / 1e6;
   $("priceNote").textContent = `WayUp shows ${cfg.price} ADA; you receive ${pay.toFixed(2)} ADA per bundle sold.`;
   if (!api) return;
+  drawGrid();
   const nNew = nfts.filter((n) => n.newTrait).length; $("looseN").textContent = nNew ? `(${nNew} in this wallet - newer or rare, may be worth more single)` : "(none in this wallet)";
   const dOn = mode === "dump" || cfg.dumper, sug = dOn && cfg.suggest;
   $("suggestRow").classList.toggle("hide", !dOn); 
