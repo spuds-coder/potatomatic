@@ -1182,6 +1182,9 @@ function imgOf(md, hex) {
 // originals are huge PNGs and IPFS is slow; plain gateways are the fallback
 // hosky.io's own copy of every Cash Grab: small WebP (~8 KB) on a fast image server - first choice
 const HOSKYIMG = (serial, cid) => `https://assets.hosky.io/images/cg/${serial}_${cid}.webp`;
+// for Copy image / Save PNG: Hosky's server lets pages show but not copy its pictures (no CORS), so the canvas gets
+// the same file through images.weserv.nl, which allows it - fast because it reads Hosky's server, not IPFS
+const HOSKYCOPY = (serial, cid, px = 160) => "https://images.weserv.nl/?url=" + encodeURIComponent(`assets.hosky.io/images/cg/${serial}_${cid}.webp`) + `&w=${px}&h=${px}&output=png`;
 const THUMB = (cid) => "https://images.weserv.nl/?url=" + encodeURIComponent("ipfs.io/ipfs/" + cid) + "&w=160&h=160&fit=cover&output=png";
 const GATES = ["https://ipfs.io/ipfs/", "https://dweb.link/ipfs/", "https://w3s.link/ipfs/", "https://4everland.io/ipfs/",
                "https://ipfs.filebase.io/ipfs/", "https://gateway.pinata.cloud/ipfs/"];
@@ -1213,23 +1216,26 @@ $("gridNums").onclick = async () => {
   try { await navigator.clipboard.writeText(t); $("gridMsg").textContent = "Numbers copied."; } catch (e) { $("gridMsg").textContent = t; }
 };
 const picCache = {};
-async function pictureOf(cid, serial) {           // a copy the canvas is allowed to use: first gateway that answers with CORS
-  if (picCache[cid]) return picCache[cid];
-  for (const url of [HOSKYIMG(serial, cid), THUMB(cid), ...GATES.map((gw) => gw + cid)]) {
+async function pictureOf(cid, serial, px) {           // a copy the canvas is allowed to use: first gateway that answers with CORS
+  const key = cid + "@" + px; if (picCache[key]) return picCache[key];
+  for (const url of [HOSKYCOPY(serial, cid, px), THUMB(cid), ...GATES.map((gw) => gw + cid)]) {
     try {
       const r = await Promise.race([fetch(url, { mode: "cors" }), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15000))]);
       if (!r.ok) continue;
-      return (picCache[cid] = await createImageBitmap(await r.blob()));
+      return (picCache[key] = await createImageBitmap(await r.blob()));
     } catch (e) {}
   }
   return null;
 }
 async function gridCanvas() {
-  const list = gridList(), T = list.length > 300 ? 96 : list.length > 120 ? 128 : 160, cols = Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 2.2)))), rows = Math.ceil(list.length / cols);
+  const list = gridList(), T = Math.max(48, Math.min(160, Math.floor(Math.sqrt(90 * 160 * 160 / Math.max(1, list.length)) / 8) * 8)), cols = Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 2.2)))), rows = Math.ceil(list.length / cols);
   const cv = document.createElement("canvas"); cv.width = cols * T; cv.height = rows * T;
   const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
   let missing = 0;
-  const pics = await Promise.all(list.map((n) => n.img ? pictureOf(n.img, n.serial) : null));
+  const pics = new Array(list.length).fill(null); let nx = 0, got = 0;
+  await Promise.all(Array.from({ length: 16 }, async () => { while (nx < list.length) { const i = nx++, n = list[i];
+    if (n.img) pics[i] = await pictureOf(n.img, n.serial, T); got++;
+    if (got % 10 === 0) $("gridMsg").textContent = `Building the picture... ${got} of ${list.length}`; } }));
   list.forEach((n, i) => {
     const x = (i % cols) * T, y = Math.floor(i / cols) * T, im = pics[i];
     if (im) g.drawImage(im, x + 2, y + 2, T - 4, T - 4); else missing++;
