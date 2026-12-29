@@ -1239,7 +1239,12 @@ async function gridCanvas() {
   list.forEach((n, i) => {
     const x = (i % cols) * T, y = Math.floor(i / cols) * T, im = pics[i];
     if (im) g.drawImage(im, x + 2, y + 2, T - 4, T - 4); else missing++;
-    if ($("gridLbl").checked) { g.fillStyle = "#000a"; g.fillRect(x + 2, y + T - 22, T - 4, 20); g.fillStyle = "#fff"; g.font = "bold 14px system-ui,sans-serif"; g.textAlign = "center"; g.fillText("#" + n.serial, x + T / 2, y + T - 7); }
+    if ($("gridLbl").checked) {             // Dec 28: label scales with the tile so small tiles still show the Cash Grab
+      const fs = Math.max(7, Math.round(T * 0.085)), bh = fs + 4;
+      g.fillStyle = "#0009"; g.fillRect(x + 2, y + T - 2 - bh, T - 4, bh);
+      g.fillStyle = "#fff"; g.font = `bold ${fs}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("#" + n.serial, x + T / 2, y + T - 2 - bh / 2 + 0.5);
+    }
   });
   return { cv, missing };
 }
