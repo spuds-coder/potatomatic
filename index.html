@@ -54,7 +54,7 @@ button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,s
 
 <style>
 .menu{position:fixed;top:12px;right:12px;z-index:5}
-html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#both,#pool-sweeper,#unlist-all{scroll-margin-top:72px}
+html{scroll-behavior:smooth}#find,#semi-useless-data,#flex,#sort-n-send,#pool-dumper,#both,#pool-sweeper,#unlist-all{scroll-margin-top:72px}
 .soon{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#fff;background:var(--spudd);border-radius:999px;padding:2px 8px;vertical-align:middle}
 .menu summary{list-style:none;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:700;min-height:44px;box-shadow:0 6px 18px #0002}
 .menu summary::-webkit-details-marker{display:none}
@@ -75,7 +75,7 @@ html{scroll-behavior:smooth}#find,#semi-useless-data,#sort-n-send,#pool-dumper,#
 </style>
 <details class="wpill" id="wpill"><summary id="wpillSum">Connect wallet</summary><div id="wpillList"></div></details>
 <details class="menu" id="menu"><summary>Menu &#9662;</summary>
-  <nav><a href="#find">Find matching cash grabs</a><a href="#find-errors">Find real errors</a><hr><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a><hr><a href="#unlist-all">Unlist All</a><a href="#semi-useless-data">semi useless data</a></nav>
+  <nav><a href="#find">Find matching cash grabs</a><a href="#find-errors">Find real errors</a><hr><a href="#sort-n-send">Sort n Send</a><a href="#pool-dumper">Pool Dumper</a><a href="#both">Both</a><hr><a href="#flex">Flex</a><a href="#unlist-all">Unlist All</a><a href="#semi-useless-data">semi useless data</a></nav>
 </details>
 <div class="wrap">
 <header class="hero">
@@ -286,6 +286,18 @@ progress{width:100%;height:10px}
     <div id="peekOut" role="status" style="white-space:pre-wrap;margin-top:6px"></div>
   </div>
 </section></div></section>
+
+<section class="card" id="flex" aria-label="Flex your Cash Grabs">
+  <div class="hd"><h2>&#128170; Flex <span class="mute" id="flexN" style="font-weight:600;font-size:15px"></span></h2><button class="mini" id="flexClear">Clear picks</button></div>
+  <p class="mute" style="margin:0 0 8px">Pick any mix of traits and see every matching Cash Grab in your wallet - or anyone's (read-only, nothing to sign). Copy the grid as one picture to show it off. <span id="flexHint"></span></p>
+  <div class="row" style="gap:6px;flex-wrap:nowrap;margin-bottom:6px"><input id="flexIn" placeholder="Look at any wallet: addr1... or $handle" aria-label="Wallet address or handle to look through" spellcheck="false" autocomplete="off" style="flex:1;min-width:0"><button class="mini" id="flexGo">Look</button><button class="mini" id="flexMine" hidden>My wallet</button></div>
+  <p class="mute" id="flexWho" style="margin:0 0 6px;font-weight:600"></p>
+  <div id="flexFilters"><p class="mute">Connect your wallet (top right), or type a wallet above, to see the Cash Grabs' traits.</p></div>
+  <div class="row" style="margin:10px 0"><button class="mini" id="flexCopy">&#128203; Copy image</button><button class="mini" id="flexSave">&#11015;&#65039; Save PNG</button><button class="mini" id="flexNums">#&#65039;&#8419; Copy numbers</button><label class="mute" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="flexLbl" checked style="width:18px;min-height:18px"> numbers on tiles</label><span class="mute" id="flexMsg"></span></div>
+  <div id="flexGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px"></div>
+</section>
+<style>#flex details.flexcat{border-top:1px solid var(--line);padding:6px 0}#flex details.flexcat summary{cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px}
+#flex .chip{min-height:34px;font-size:14px}#flex .chip.on{background:var(--tag);color:#fff;border-color:var(--tag)}</style>
 
 
 <style>
@@ -1194,27 +1206,25 @@ const gridList = () => {            // same pool rules as Sort n Send, but doesn
   return nfts.filter((n) => !(n.noTraits || (n.newTrait && !cfg.loose) || n.unsure.some((p) => sendPools.includes(p) || excl.includes(p)))
     && n.pools.some((p) => sendPools.includes(p)) && !(excl.length && n.pools.some((p) => excl.includes(p))));
 };
+const tilesHTML = (list, labels) => list.map((n) => `<figure style="margin:0;position:relative;aspect-ratio:1;background:var(--line);border-radius:6px;overflow:hidden" title="#${n.serial}">
+      ${n.img ? `<img src="${HOSKYIMG(n.serial, n.img)}" data-g="-2" data-cid="${n.img}" loading="lazy" alt="Cash Grab #${n.serial}" style="width:100%;height:100%;object-fit:cover;display:block">` : ""}
+      <figcaption class="gl" style="position:absolute;left:0;right:0;bottom:0;font-size:10px;line-height:1.3;text-align:center;background:#000a;color:#fff;${labels ? "" : "display:none"}">#${n.serial}</figcaption></figure>`).join("");
 function drawGrid() {
   if ($("cGrid").hidden) return;
   const list = gridList();
   $("gridN").textContent = list.length ? `(${list.length})` : "";
-  $("grid").innerHTML = list.length ? list.map((n) => `<figure style="margin:0;position:relative;aspect-ratio:1;background:var(--line);border-radius:6px;overflow:hidden" title="#${n.serial}">
-      ${n.img ? `<img src="${HOSKYIMG(n.serial, n.img)}" data-g="-2" data-cid="${n.img}" loading="lazy" alt="Cash Grab #${n.serial}" style="width:100%;height:100%;object-fit:cover;display:block">` : ""}
-      <figcaption class="gl" style="position:absolute;left:0;right:0;bottom:0;font-size:10px;line-height:1.3;text-align:center;background:#000a;color:#fff;${$("gridLbl").checked ? "" : "display:none"}">#${n.serial}</figcaption></figure>`).join("")
-    : `<p class="mute">Nothing picked yet - choose pools to send above.</p>`;
+  $("grid").innerHTML = list.length ? tilesHTML(list, $("gridLbl").checked) : `<p class="mute">Nothing picked yet - choose pools to send above.</p>`;
 }
-$("grid").addEventListener("error", (e) => {        // slow or missing on one IPFS gateway: try the next
+const imgFallback = (e) => {        // slow or missing on one source: try the next
   const im = e.target; if (im.tagName !== "IMG") return;
   const g = +im.dataset.g + 1; if (g < GATES.length) { im.dataset.g = g; im.src = g < 0 ? THUMB(im.dataset.cid) : GATES[g] + im.dataset.cid; }
-}, true);
+};
+$("grid").addEventListener("error", imgFallback, true);
 $("showFilt").onclick = () => { $("cGrid").hidden = false; drawGrid(); $("cGrid").scrollIntoView({ behavior: "smooth", block: "start" }); };
 $("showFilt2").onclick = () => $("showFilt").onclick();
 $("gridClose").onclick = () => { $("cGrid").hidden = true; };
 $("gridLbl").onchange = () => document.querySelectorAll("#grid .gl").forEach((c) => (c.style.display = $("gridLbl").checked ? "" : "none"));
-$("gridNums").onclick = async () => {
-  const t = gridList().map((n) => "#" + n.serial).join(" ");
-  try { await navigator.clipboard.writeText(t); $("gridMsg").textContent = "Numbers copied."; } catch (e) { $("gridMsg").textContent = t; }
-};
+$("gridNums").onclick = () => copyNums(gridList(), $("gridMsg"));
 const picCache = {};
 async function pictureOf(cid, serial, px) {           // a copy the canvas is allowed to use: first gateway that answers with CORS
   const key = cid + "@" + px; if (picCache[key]) return picCache[key];
@@ -1227,19 +1237,19 @@ async function pictureOf(cid, serial, px) {           // a copy the canvas is al
   }
   return null;
 }
-async function gridCanvas() {
-  const list = gridList(), T = Math.max(48, Math.min(160, Math.floor(Math.sqrt(90 * 160 * 160 / Math.max(1, list.length)) / 8) * 8)), cols = Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 2.2)))), rows = Math.ceil(list.length / cols);
+async function gridCanvas(list = gridList(), lblOn = $("gridLbl").checked, msgEl = $("gridMsg")) {
+  const T = Math.max(48, Math.min(160, Math.floor(Math.sqrt(90 * 160 * 160 / Math.max(1, list.length)) / 8) * 8)), cols = Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 2.2)))), rows = Math.ceil(list.length / cols);
   const cv = document.createElement("canvas"); cv.width = cols * T; cv.height = rows * T;
   const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
   let missing = 0;
   const pics = new Array(list.length).fill(null); let nx = 0, got = 0;
   await Promise.all(Array.from({ length: 16 }, async () => { while (nx < list.length) { const i = nx++, n = list[i];
     if (n.img) pics[i] = await pictureOf(n.img, n.serial, T); got++;
-    if (got % 10 === 0) $("gridMsg").textContent = `Building the picture... ${got} of ${list.length}`; } }));
+    if (got % 10 === 0) msgEl.textContent = `Building the picture... ${got} of ${list.length}`; } }));
   list.forEach((n, i) => {
     const x = (i % cols) * T, y = Math.floor(i / cols) * T, im = pics[i];
     if (im) g.drawImage(im, x + 2, y + 2, T - 4, T - 4); else missing++;
-    if ($("gridLbl").checked) {             // Dec 28: label scales with the tile so small tiles still show the Cash Grab
+    if (lblOn) {             // Dec 28: label scales with the tile so small tiles still show the Cash Grab
       const fs = Math.max(7, Math.round(T * 0.085)), bh = fs + 4;
       g.fillStyle = "#0009"; g.fillRect(x + 2, y + T - 2 - bh, T - 4, bh);
       g.fillStyle = "#fff"; g.font = `bold ${fs}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
@@ -1248,34 +1258,113 @@ async function gridCanvas() {
   });
   return { cv, missing };
 }
-$("gridCopy").onclick = async () => {
-  $("gridMsg").textContent = "Building the picture (waits for images to finish loading)...";
+async function copyGrid(list, lblOn, msgEl) {
+  msgEl.textContent = "Building the picture (waits for images to finish loading)...";
   // Dec 28: hand the clipboard a promise straight away - browsers only allow copying for a few seconds after the
   // click, and big grids take longer than that to build
   let missing = 0;
-  const pngP = gridCanvas().then(({ cv, missing: m }) => { missing = m; return new Promise((ok) => cv.toBlob(ok, "image/png")); });
+  const pngP = gridCanvas(list, lblOn, msgEl).then(({ cv, missing: m }) => { missing = m; return new Promise((ok) => cv.toBlob(ok, "image/png")); });
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": pngP })]);
-    $("gridMsg").textContent = "Copied - paste it anywhere." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
+    msgEl.textContent = "Copied - paste it anywhere." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
   } catch (e) {
     try {                                    // older browsers: no promise support - try the finished picture
       await navigator.clipboard.write([new ClipboardItem({ "image/png": await pngP })]);
-      $("gridMsg").textContent = "Copied - paste it anywhere.";
-    } catch (e2) { $("gridMsg").textContent = "Your browser blocked copying the picture - use Save PNG instead (you can drag the saved file into Discord or X)."; }
+      msgEl.textContent = "Copied - paste it anywhere.";
+    } catch (e2) { msgEl.textContent = "Your browser blocked copying the picture - use Save PNG instead (you can drag the saved file into Discord or X)."; }
   }
-};
-$("gridSave").onclick = async () => {
-  $("gridMsg").textContent = "Building the picture...";
+}
+async function saveGrid(list, lblOn, msgEl, name) {
+  msgEl.textContent = "Building the picture...";
   try {
-    const { cv, missing } = await gridCanvas();
-    const a = document.createElement("a"); a.download = "cash-grabs.png"; a.href = cv.toDataURL("image/png"); a.click();
-    $("gridMsg").textContent = "Saved." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
-  } catch (e) { $("gridMsg").textContent = "Couldn't build the picture: " + (e.message || e); }
-};
+    const { cv, missing } = await gridCanvas(list, lblOn, msgEl);
+    const a = document.createElement("a"); a.download = name; a.href = cv.toDataURL("image/png"); a.click();
+    msgEl.textContent = "Saved." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
+  } catch (e) { msgEl.textContent = "Couldn't build the picture: " + (e.message || e); }
+}
+async function copyNums(list, msgEl) {
+  const t = list.map((n) => "#" + n.serial).join(" ");
+  try { await navigator.clipboard.writeText(t); msgEl.textContent = "Numbers copied."; } catch (e) { msgEl.textContent = t; }
+}
+$("gridCopy").onclick = () => copyGrid(gridList(), $("gridLbl").checked, $("gridMsg"));
+$("gridSave").onclick = () => saveGrid(gridList(), $("gridLbl").checked, $("gridMsg"), "cash-grabs.png");
 
-async function load() {
-  utxos = ((await api.getUtxos()) || []).map(CG.parseUtxo);
-  const names = [...new Set(utxos.filter((u) => u.plain).flatMap((u) => Object.keys(u.assets[CG.POLICY] || {})))];
+// ---------- Flex (Dec 28): pick any mix of traits, see every matching Cash Grab in the wallet as a copyable grid
+const FLEX_FIELDS = [["background", "Background"], ["fur", "Fur"], ["eyes", "Eyes"], ["ear_decoration", "Ear Decoration"], ["hat", "Hat"],
+  ["neck", "Neck"], ["mouth", "Mouth"], ["mouth_decoration", "Mouth Decoration"], ["glasses", "Glasses"], ["frame", "Frame"], ["_count", "Trait Count"]];
+const TRAIT_KEYS = FLEX_FIELDS.map(([f]) => f).filter((f) => f !== "_count");
+const traitCount = (n) => TRAIT_KEYS.filter((f) => n.traits && n.traits[f]).length;
+const flexSel = {};                         // field -> Set of picked values ("(none)" = trait not present)
+const flexVal = (n, f) => f === "_count" ? traitCount(n) + (traitCount(n) === 1 ? " trait" : " traits") : (n.traits && n.traits[f]) || "(none)";
+let flexOwn = null, flexWho = "";      // another wallet typed into Flex (null = the connected wallet)
+const flexSrc = () => flexOwn || nfts;
+const flexList = () => flexSrc().filter((n) => FLEX_FIELDS.every(([f]) => !flexSel[f] || !flexSel[f].size || flexSel[f].has(flexVal(n, f))));
+function flexRender() {
+  const nfts = flexSrc();
+  $("flexMine").hidden = !flexOwn; $("flexWho").textContent = flexOwn ? `Showing ${flexWho}` : "";
+  if (!nfts.length) { $("flexFilters").innerHTML = `<p class="mute">${flexOwn ? "That wallet doesn't hold any Cash Grabs." : "Connect your wallet (top right), or type a wallet above, to see the Cash Grabs' traits."}</p>`; $("flexGrid").innerHTML = ""; $("flexN").textContent = ""; return; }
+  const list = flexList(), picked = FLEX_FIELDS.some(([f]) => flexSel[f] && flexSel[f].size);
+  $("flexFilters").innerHTML = FLEX_FIELDS.map(([f, label]) => {
+    // counts among Cash Grabs that match every OTHER category, so the numbers show what each pick would give
+    const base = nfts.filter((n) => FLEX_FIELDS.every(([g]) => g === f || !flexSel[g] || !flexSel[g].size || flexSel[g].has(flexVal(n, g))));
+    const cnt = {}; for (const n of base) { const v = flexVal(n, f); cnt[v] = (cnt[v] || 0) + 1; }
+    for (const v of flexSel[f] || []) cnt[v] = cnt[v] || 0;
+    const vals = Object.keys(cnt).sort(f === "_count" ? (a, b) => parseInt(a) - parseInt(b)
+      : (a, b) => (a === "(none)") - (b === "(none)") || cnt[b] - cnt[a] || a.localeCompare(b));
+    if (!vals.length) return "";
+    const on = flexSel[f] && flexSel[f].size;
+    return `<details class="flexcat"${on ? " open" : ""}><summary><b>${label}</b>${on ? ` <span class="mute">(${[...flexSel[f]].map(esc).join(", ")})</span>` : ""}</summary>
+      <div class="chips" style="margin:6px 0 4px">${vals.map((v) => `<button class="chip${flexSel[f] && flexSel[f].has(v) ? " on" : ""}" data-f="${f}" data-v="${esc(v)}">${esc(v)} <span class="fl">${cnt[v]}</span></button>`).join("")}</div></details>`;
+  }).join("");
+  $("flexN").textContent = `(${list.length} of ${nfts.length})`;
+  $("flexGrid").innerHTML = list.length ? tilesHTML(list, $("flexLbl").checked) : `<p class="mute">No Cash Grabs in this wallet have that combination.</p>`;
+  $("flexHint").textContent = picked ? "Within a trait it's any of the picks; across traits it's all of them." : "Showing all your Cash Grabs - tap traits to narrow it down.";
+}
+$("flexFilters").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-f]"); if (!b) return;
+  const f = b.dataset.f, v = b.dataset.v, set = (flexSel[f] = flexSel[f] || new Set());
+  set.has(v) ? set.delete(v) : set.add(v); flexRender();
+});
+async function flexLook() {
+  let t = $("flexIn").value.trim(); const msg = $("flexMsg");
+  if (!t) { msg.textContent = "Type an address (addr1...) or $handle first."; return; }
+  $("flexGo").disabled = true; msg.textContent = "Looking up the wallet...";
+  try {
+    const label = t.startsWith("$") ? t : t.slice(0, 12) + "..." + t.slice(-6), h = handleName(t);
+    if (h !== null) { await lookupHandle(h); if (!handles[h].addr) throw new Error(handles[h].err || "no such handle"); t = handles[h].addr; }
+    let b; try { b = CG.addrBytes(t); } catch (e) { throw new Error("that isn't a Cardano address"); }
+    const ty = b[0] >> 4;
+    if (ty === 14) throw new Error("stake addresses (stake1...) can't be read here yet - paste a receive address (addr1...) or $handle from that wallet");
+    // every address that shares this wallet's payment key, plus the exact address typed
+    const rows = [], seen = new Set(), add = (us) => { for (const u of us) { const k = u.tx_hash + "#" + u.tx_index; if (!seen.has(k)) { seen.add(k); rows.push(u); } } };
+    const pull = async (path, body) => {
+      for (let off = 0; ; off += 1000) {
+        const r = await fetch(`${KOIOS}/${path}?offset=${off}&limit=1000`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        if (!r.ok) throw new Error("chain data answered " + r.status); const us = await r.json(); add(us); if (us.length < 1000) break;
+      }
+    };
+    await pull("address_utxos", { _addresses: [t], _extended: true });
+    if ([0, 2, 4, 6].includes(ty)) await pull("credential_utxos", { _payment_credentials: [CG.hex(b.slice(1, 29))], _extended: true });
+    const names = [...new Set(rows.flatMap((u) => (u.asset_list || []).filter((a) => a.policy_id === CG.POLICY).map((a) => a.asset_name)))];
+    msg.textContent = `Found ${names.length} Cash Grabs - reading their traits...`;
+    const { traits, imgs } = await readTraits(names, (d) => { msg.textContent = `Reading traits... ${d} of ${names.length}`; });
+    flexOwn = toNfts(names, traits, imgs).sort((x, y) => x.serial - y.serial); flexWho = label;
+    for (const k in flexSel) delete flexSel[k];
+    msg.textContent = ""; flexRender();
+  } catch (e) { msg.textContent = "Couldn't read that wallet: " + (e.message || e); }
+  finally { $("flexGo").disabled = false; }
+}
+$("flexGo").onclick = flexLook;
+$("flexIn").addEventListener("keydown", (e) => { if (e.key === "Enter") flexLook(); });
+$("flexMine").onclick = () => { flexOwn = null; flexWho = ""; $("flexIn").value = ""; for (const k in flexSel) delete flexSel[k]; flexRender(); };
+$("flexClear").onclick = () => { for (const k in flexSel) delete flexSel[k]; flexRender(); };
+$("flexGrid").addEventListener("error", imgFallback, true);
+$("flexLbl").onchange = () => document.querySelectorAll("#flexGrid .gl").forEach((c) => (c.style.display = $("flexLbl").checked ? "" : "none"));
+$("flexCopy").onclick = () => copyGrid(flexList(), $("flexLbl").checked, $("flexMsg"));
+$("flexSave").onclick = () => saveGrid(flexList(), $("flexLbl").checked, $("flexMsg"), "my-cash-grabs.png");
+$("flexNums").onclick = () => copyNums(flexList(), $("flexMsg"));
+
+async function readTraits(names, progress) {
   const traits = {}, imgs = {};
   // Dec 28: 40 per request (Koios caps the request at 5 KB) and 4 requests at a time, with a progress count -
   // big wallets used to take minutes at 10 per request one after another
@@ -1289,22 +1378,29 @@ async function load() {
       if ((r.status === 429 || r.status >= 500) && tryN < 4) { await new Promise((ok) => setTimeout(ok, 1500 * (tryN + 1))); continue; }
       throw new Error("chain data answered " + r.status);
     }
-    done += part.length;
-    const ad = CG.addrString(changeAddr);
-    $("who").textContent = `Connected ${ad.slice(0, 12)}...${ad.slice(-6)} - reading your Cash Grabs... ${done} of ${names.length}`;
+    done += part.length; progress(done);
   };
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(4, chunks.length) }, async () => { while (next < chunks.length) await fetchChunk(chunks[next++]); }));
-  nfts = names.map((h) => {
+  return { traits, imgs };
+}
+const toNfts = (names, traits, imgs) => names.map((h) => {
     const nm = new TextDecoder().decode(CG.unhex(h)), m = nm.match(/(\d+)\s*$/), serial = m ? +m[1] : 0, tr = traits[h] || {};
     const r = CG.poolsOf(tr, T, serial), ps = new Set();
     for (const p of r.pools) ps.add(MERGE[p] || p);
     const unsure = r.unsure.map((p) => MERGE[p] || p);
-    return { hex: h, serial, img: imgs[h] || "", pools: [...ps].filter((p) => !RETIRED.includes(p)), unsure, noTraits: !Object.keys(tr).length, newTrait: r.unknown.length > 0 };
+    return { hex: h, serial, img: imgs[h] || "", traits: tr, pools: [...ps].filter((p) => !RETIRED.includes(p)), unsure, noTraits: !Object.keys(tr).length, newTrait: r.unknown.length > 0 };
   }).sort((a, b) => a.serial - b.serial);
   $("who").innerHTML = `<span class="ok">Connected</span> - ${nfts.length} Cash Grab${nfts.length === 1 ? "" : "s"} in this wallet`;
   for (const id of ["c2", "c3", "c4", "c6"]) $(id).classList.remove("off");
+  flexRender();
   loadListings().catch((e) => { $("unlistMsg").innerHTML = `<span class="bad">Couldn't read your WayUp listings:</span> ${esc(e.message || e)}`; });
+async function load() {
+  utxos = ((await api.getUtxos()) || []).map(CG.parseUtxo);
+  const names = [...new Set(utxos.filter((u) => u.plain).flatMap((u) => Object.keys(u.assets[CG.POLICY] || {})))];
+  const ad = CG.addrString(changeAddr);
+  const { traits, imgs } = await readTraits(names, (done) => { $("who").textContent = `Connected ${ad.slice(0, 12)}...${ad.slice(-6)} - reading your Cash Grabs... ${done} of ${names.length}`; });
+  nfts = toNfts(names, traits, imgs);
   loadOffers().catch((e) => { $("offerMsg").innerHTML = `<span class="bad">Couldn't read your WayUp offers:</span> ${esc(e.message || e)}`; });
   swUpdate();
   render();
