@@ -1253,14 +1253,25 @@ $("gridClose").onclick = () => { $("cGrid").hidden = true; };
 $("gridLbl").onchange = () => document.querySelectorAll("#grid .gl").forEach((c) => (c.style.display = $("gridLbl").checked ? "" : "none"));
 $("gridNums").onclick = () => copyNums(gridList(), $("gridMsg"));
 const picCache = {};
+// Dec 29: phones pause a page that isn't on screen - wait until it's back instead of counting pictures as failed
+let hideCount = 0; document.addEventListener("visibilitychange", () => { if (document.hidden) hideCount++; });
+const whenVisible = () => !document.hidden ? Promise.resolve() : new Promise((ok) => {
+  const h = () => { if (!document.hidden) { document.removeEventListener("visibilitychange", h); ok(); } };
+  document.addEventListener("visibilitychange", h);
+});
 async function pictureOf(cid, serial, px) {           // a copy the canvas is allowed to use: first gateway that answers with CORS
   const key = cid + "@" + px; if (picCache[key]) return picCache[key];
   for (const url of [HOSKYCOPY(serial, cid, px), THUMB(cid), ...GATES.map((gw) => gw + cid)]) {
+    for (let tries = 0; tries < 3; tries++) {
+    await whenVisible();
+    const hidesBefore = hideCount;
     try {
       const r = await Promise.race([fetch(url, { mode: "cors" }), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15000))]);
-      if (!r.ok) continue;
+      if (!r.ok) break;
       return (picCache[key] = await createImageBitmap(await r.blob()));
     } catch (e) {}
+    if (!(document.hidden || hideCount !== hidesBefore)) break;   // failed while the page was paused: same source again once it's back
+    }
   }
   return null;
 }
@@ -1269,12 +1280,15 @@ async function gridCanvas(list = gridList(), lblOn = $("gridLbl").checked, msgEl
   // still won't load and lay the grid out again - no blank holes; the caller reports how many were left out
   const all = list.filter(Boolean), fetchPx = Math.max(48, Math.min(160, Math.floor(Math.sqrt(90 * 160 * 160 / Math.max(1, all.length)) / 8) * 8));
   const pic = new Map(); let nx = 0, got = 0;
+  const pauseNote = () => { if (document.hidden) msgEl.textContent = "Paused - come back to this page to finish the picture."; };
+  document.addEventListener("visibilitychange", pauseNote);
   const grab = async (arr, workers) => { nx = 0; await Promise.all(Array.from({ length: workers }, async () => { while (nx < arr.length) { const n = arr[nx++];
     const im = n.img ? await pictureOf(n.img, n.serial, fetchPx) : null; if (im) pic.set(n.serial, im); got++;
     if (got % 10 === 0) msgEl.textContent = `Building the picture... ${Math.min(got, all.length)} of ${all.length}`; } })); };
   await grab(all, 16);
   const failed = all.filter((n) => !pic.has(n.serial));
   if (failed.length) { msgEl.textContent = `Retrying ${failed.length} slow picture${failed.length > 1 ? "s" : ""}...`; await new Promise((r) => setTimeout(r, 1500)); await grab(failed, 4); }
+  document.removeEventListener("visibilitychange", pauseNote);
   const missing = all.filter((n) => !pic.has(n.serial)).length;
   if (missing) {
     const ok = all.filter((n) => pic.has(n.serial));
@@ -1313,7 +1327,12 @@ async function copyGrid(list, lblOn, msgEl, cols = 0, square = false, relayout =
     try {                                    // older browsers: no promise support - try the finished picture
       await navigator.clipboard.write([new ClipboardItem({ "image/png": await pngP })]);
       msgEl.textContent = "Copied - paste it anywhere.";
-    } catch (e2) { msgEl.textContent = "Your browser blocked copying the picture - use Save PNG instead (you can drag the saved file into Discord or X)."; }
+    } catch (e2) {
+      // phones only allow copying right after a tap - after a pause, hand over the file instead
+      try { const blob = await pngP; const a = document.createElement("a"); a.download = "my-cash-grabs.png"; a.href = URL.createObjectURL(blob); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        msgEl.textContent = "Your browser wouldn't copy it, so it was saved as a picture instead." + leftOut(missing); }
+      catch (e3) { msgEl.textContent = "Your browser blocked copying the picture - use Save PNG instead."; }
+    }
   }
 }
 async function saveGrid(list, lblOn, msgEl, name, cols = 0, square = false, relayout = null) {
