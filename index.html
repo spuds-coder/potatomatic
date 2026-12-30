@@ -1230,7 +1230,7 @@ const gridList = () => {            // same pool rules as Sort n Send, but doesn
   return nfts.filter((n) => !(n.noTraits || (n.newTrait && !cfg.loose) || n.unsure.some((p) => sendPools.includes(p) || excl.includes(p)))
     && n.pools.some((p) => sendPools.includes(p)) && !(excl.length && n.pools.some((p) => excl.includes(p))));
 };
-const tilesHTML = (list, labels) => list.map((n) => `<figure style="margin:0;position:relative;aspect-ratio:1;background:var(--line);border-radius:6px;overflow:hidden" title="#${n.serial}">
+const tilesHTML = (list, labels) => list.map((n) => !n ? `<div aria-hidden="true"></div>` : `<figure style="margin:0;position:relative;aspect-ratio:1;background:var(--line);border-radius:6px;overflow:hidden" title="#${n.serial}">
       ${n.img ? `<img src="${HOSKYIMG(n.serial, n.img)}" data-g="-2" data-cid="${n.img}" loading="lazy" alt="Cash Grab #${n.serial}" style="width:100%;height:100%;object-fit:cover;display:block">` : ""}
       <figcaption class="gl" style="position:absolute;left:0;right:0;bottom:0;font-size:10px;line-height:1.3;text-align:center;background:#000a;color:#fff;${labels ? "" : "display:none"}">#${n.serial}</figcaption></figure>`).join("");
 function drawGrid() {
@@ -1261,17 +1261,18 @@ async function pictureOf(cid, serial, px) {           // a copy the canvas is al
   }
   return null;
 }
-async function gridCanvas(list = gridList(), lblOn = $("gridLbl").checked, msgEl = $("gridMsg")) {
-  const T = Math.max(48, Math.min(160, Math.floor(Math.sqrt(90 * 160 * 160 / Math.max(1, list.length)) / 8) * 8)), cols = Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 2.2)))), rows = Math.ceil(list.length / cols);
+async function gridCanvas(list = gridList(), lblOn = $("gridLbl").checked, msgEl = $("gridMsg"), fixedCols = 0) {
+  const T = Math.max(48, Math.min(160, Math.floor(Math.sqrt(90 * 160 * 160 / Math.max(1, list.length)) / 8) * 8)), cols = fixedCols || Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 2.2)))), rows = Math.ceil(list.length / cols);
   const cv = document.createElement("canvas"); cv.width = cols * T; cv.height = rows * T;
   const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
   let missing = 0;
   const pics = new Array(list.length).fill(null); let nx = 0, got = 0;
   await Promise.all(Array.from({ length: 16 }, async () => { while (nx < list.length) { const i = nx++, n = list[i];
-    if (n.img) pics[i] = await pictureOf(n.img, n.serial, T); got++;
+    if (n && n.img) pics[i] = await pictureOf(n.img, n.serial, T); got++;
     if (got % 10 === 0) msgEl.textContent = `Building the picture... ${got} of ${list.length}`; } }));
   list.forEach((n, i) => {
     const x = (i % cols) * T, y = Math.floor(i / cols) * T, im = pics[i];
+    if (!n) return;                          // empty spot (twin layout)
     if (im) g.drawImage(im, x + 2, y + 2, T - 4, T - 4); else missing++;
     if (lblOn) {             // Dec 28: label scales with the tile so small tiles still show the Cash Grab
       const fs = Math.max(7, Math.round(T * 0.085)), bh = fs + 4;
@@ -1282,12 +1283,12 @@ async function gridCanvas(list = gridList(), lblOn = $("gridLbl").checked, msgEl
   });
   return { cv, missing };
 }
-async function copyGrid(list, lblOn, msgEl) {
+async function copyGrid(list, lblOn, msgEl, cols = 0) {
   msgEl.textContent = "Building the picture (waits for images to finish loading)...";
   // Dec 28: hand the clipboard a promise straight away - browsers only allow copying for a few seconds after the
   // click, and big grids take longer than that to build
   let missing = 0;
-  const pngP = gridCanvas(list, lblOn, msgEl).then(({ cv, missing: m }) => { missing = m; return new Promise((ok) => cv.toBlob(ok, "image/png")); });
+  const pngP = gridCanvas(list, lblOn, msgEl, cols).then(({ cv, missing: m }) => { missing = m; return new Promise((ok) => cv.toBlob(ok, "image/png")); });
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": pngP })]);
     msgEl.textContent = "Copied - paste it anywhere." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
@@ -1298,10 +1299,10 @@ async function copyGrid(list, lblOn, msgEl) {
     } catch (e2) { msgEl.textContent = "Your browser blocked copying the picture - use Save PNG instead (you can drag the saved file into Discord or X)."; }
   }
 }
-async function saveGrid(list, lblOn, msgEl, name) {
+async function saveGrid(list, lblOn, msgEl, name, cols = 0) {
   msgEl.textContent = "Building the picture...";
   try {
-    const { cv, missing } = await gridCanvas(list, lblOn, msgEl);
+    const { cv, missing } = await gridCanvas(list, lblOn, msgEl, cols);
     const a = document.createElement("a"); a.download = name; a.href = cv.toDataURL("image/png"); a.click();
     msgEl.textContent = "Saved." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
   } catch (e) { msgEl.textContent = "Couldn't build the picture: " + (e.message || e); }
@@ -1325,6 +1326,30 @@ let flexOwn = null, flexWho = "";      // another wallet typed into Flex (null =
 const flexSrc = () => flexOwn || nfts;
 const flexHas = (n, f) => f === "_err" ? ((e) => (e.length ? e : ["(none)"]).some((v) => flexSel[f].has(v)))(errsOf(n)) : flexSel[f].has(flexVal(n, f));
 const flexList = () => twinOrder(flexSrc().filter((n) => FLEX_FIELDS.every(([f]) => !flexSel[f] || !flexSel[f].size || flexHas(n, f))));
+// Dec 29: lay out a grid of `cols` columns so each matching twin set stays on one row (never split),
+// and the other Cash Grabs fill the gaps at the row ends - an even grid with no holes where possible
+function twinPack(list, cols) {
+  if (!(flexSel._err && flexSel._err.has("NEAR TWINS")) || !window.CG_TWIN_OF || cols < 2) return list;
+  const sets = new Map(), rest = [];
+  for (const n of list) { const g = window.CG_TWIN_OF(n.serial), k = g ? g[0] : null; (k != null ? (sets.get(k) || sets.set(k, []).get(k)) : rest).push(n); }
+  const groups = [];
+  for (const g of sets.values()) { if (g.length > 1) groups.push(g); else rest.push(g[0]); }
+  if (!groups.length) return list;
+  const rows = [], room = [];
+  for (const g of groups.sort((a, b) => b.length - a.length)) {
+    if (g.length > cols) { for (let i = 0; i < g.length; i += cols) { rows.push(g.slice(i, i + cols)); room.push(cols - Math.min(cols, g.length - i)); } continue; }
+    let best = -1; room.forEach((r, i) => { if (r >= g.length && (best < 0 || r < room[best])) best = i; });
+    if (best < 0) { rows.push([]); room.push(cols); best = rows.length - 1; }
+    rows[best].push(...g); room[best] -= g.length;
+  }
+  rest.sort((a, b) => a.serial - b.serial);
+  for (let i = 0; i < rows.length && rest.length; i++) { const take = rest.splice(0, room[i]); rows[i].push(...take); room[i] -= take.length; }
+  const out = [];
+  rows.forEach((r, i) => { out.push(...r); if (rest.length || i < rows.length - 1) for (let k = 0; k < room[i]; k++) out.push(null); });
+  return out.concat(rest);
+}
+const flexCols = () => { const w = $("flexGrid").clientWidth || 600; return Math.max(1, Math.floor((w + 4) / 68)); };   // matches minmax(64px) + 4px gap
+const canvasCols = (n) => Math.max(1, Math.min(n, Math.ceil(Math.sqrt(n * 2.2))));
 // Dec 29: with NEAR TWINS picked, matching twins in the wallet sit next to each other (biggest matching sets first)
 function twinOrder(list) {
   if (!(flexSel._err && flexSel._err.has("NEAR TWINS")) || !window.CG_TWIN_OF) return list;
@@ -1353,7 +1378,7 @@ function flexRender() {
       <div class="chips" style="margin:6px 0 4px">${vals.map((v) => `<button class="chip${flexSel[f] && flexSel[f].has(v) ? " on" : ""}" data-f="${f}" data-v="${esc(v)}">${esc(v)} <span class="fl">${cnt[v]}</span></button>`).join("")}</div></details>`;
   }).join("");
   $("flexN").textContent = `(${list.length} of ${nfts.length})`;
-  $("flexGrid").innerHTML = list.length ? tilesHTML(list, $("flexLbl").checked) : `<p class="mute">No Cash Grabs in this wallet have that combination.</p>`;
+  $("flexGrid").innerHTML = list.length ? tilesHTML(twinPack(list, flexCols()), $("flexLbl").checked) : `<p class="mute">No Cash Grabs in this wallet have that combination.</p>`;
   $("flexHint").textContent = picked ? "Within a trait it's any of the picks; across traits it's all of them." : "Showing all your Cash Grabs - tap traits to narrow it down.";
 }
 $("flexFilters").addEventListener("click", (e) => {
@@ -1396,8 +1421,10 @@ $("flexMine").onclick = () => { flexOwn = null; flexWho = ""; $("flexIn").value 
 $("flexClear").onclick = () => { for (const k in flexSel) delete flexSel[k]; flexRender(); };
 $("flexGrid").addEventListener("error", imgFallback, true);
 $("flexLbl").onchange = () => document.querySelectorAll("#flexGrid .gl").forEach((c) => (c.style.display = $("flexLbl").checked ? "" : "none"));
-$("flexCopy").onclick = () => copyGrid(flexList(), $("flexLbl").checked, $("flexMsg"));
-$("flexSave").onclick = () => saveGrid(flexList(), $("flexLbl").checked, $("flexMsg"), "my-cash-grabs.png");
+const flexPicture = () => { const l = flexList(), c = canvasCols(l.length), p = twinPack(l, c); return [p, p === l ? 0 : c]; };
+$("flexCopy").onclick = () => { const [l, c] = flexPicture(); copyGrid(l, $("flexLbl").checked, $("flexMsg"), c); };
+$("flexSave").onclick = () => { const [l, c] = flexPicture(); saveGrid(l, $("flexLbl").checked, $("flexMsg"), "my-cash-grabs.png", c); };
+let flexRsz; window.addEventListener("resize", () => { clearTimeout(flexRsz); flexRsz = setTimeout(() => { if (flexSel._err && flexSel._err.has("NEAR TWINS")) flexRender(); }, 250); });
 $("flexNums").onclick = () => copyNums(flexList(), $("flexMsg"));
 
 async function readTraits(names, progress) {
