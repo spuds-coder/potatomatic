@@ -296,7 +296,7 @@ progress{width:100%;height:10px}
   <div class="row" style="margin:10px 0"><button class="mini" id="flexCopy">&#128203; Copy image</button><button class="mini" id="flexSave">&#11015;&#65039; Save PNG</button><button class="mini" id="flexNums">#&#65039;&#8419; Copy numbers</button><button class="mini" id="flexGif">&#127902;&#65039; Make GIF</button>
   <label class="mute" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="flexLbl" checked style="width:18px;min-height:18px"> show numbers</label>
   <label class="mute" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="flexSq" style="width:18px;min-height:18px"> square picture</label>
-  <label class="mute" style="display:inline-flex;gap:6px;align-items:center">GIF speed <select id="flexSpeed" style="min-height:30px"><option value="0.3">fast</option><option value="0.6" selected>normal</option><option value="1.2">slow</option></select></label><span class="mute" id="flexMsg"></span></div>
+  <label class="mute" style="display:inline-flex;gap:6px;align-items:center">GIF speed <select id="flexSpeed" style="min-height:30px"><option value="0.04">turbo</option><option value="0.3">fast</option><option value="0.6" selected>normal</option><option value="1.2">slow</option></select></label><span class="mute" id="flexMsg"></span></div>
   <div id="flexGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px"></div>
   <button class="mini" id="flexMore" hidden style="margin-top:8px;width:100%"></button>
 </section>
@@ -1319,7 +1319,7 @@ async function gridCanvas(list = gridList(), lblOn = $("gridLbl").checked, msgEl
 }
 // Dec 29: tile size for n Cash Grabs - normally 48-160px (about a 90-tile picture), but very big grids shrink further
 // so the whole picture stays under ~16 million pixels, which phones can still draw and copy
-const IS_PHONE = (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 900) || (navigator.deviceMemory || 8) <= 4;
+const IS_PHONE = (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 900) || (navigator.deviceMemory || 8) <= 4;
 const MAX_PX = IS_PHONE ? 5e6 : 16e6;          // phones run out of memory on huge pictures
 const PER_PIC = IS_PHONE ? 1000 : 3000;       // Dec 29: bigger grids are split into several pictures
 const tileFor = (n) => Math.max(16, Math.min(Math.max(48, Math.min(160, Math.floor(Math.sqrt(90 * 160 * 160 / Math.max(1, n)) / 8) * 8)), Math.floor(Math.sqrt(MAX_PX / Math.max(1, n)))));
@@ -1453,17 +1453,18 @@ async function walletCGs(t) {              // every Cash Grab name held by one a
   if (h !== null) { await lookupHandle(h); if (!handles[h].addr) throw new Error(`${t}: ${handles[h].err || "no such handle"}`); t = handles[h].addr; }
   let b; try { b = CG.addrBytes(t); } catch (e) { throw new Error(`${t.slice(0, 16)}... isn't a Cardano address`); }
   const ty = b[0] >> 4;
-  if (ty === 14) throw new Error("stake addresses (stake1...) can't be read here yet - paste a receive address (addr1...) or $handle from that wallet");
-  // every address that shares this wallet's payment key, plus the exact address typed
-  const rows = [], seen = new Set(), add = (us) => { for (const u of us) { const k = u.tx_hash + "#" + u.tx_index; if (!seen.has(k)) { seen.add(k); rows.push(u); } } };
-  const pull = async (path, body) => {
+  const page = async (path, body, take) => {
     for (let off = 0; ; off += 1000) {
       const r = await fetch(`${KOIOS}/${path}?offset=${off}&limit=1000`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!r.ok) throw new Error("chain data answered " + r.status); const us = await r.json(); add(us); if (us.length < 1000) break;
+      if (!r.ok) { const e = new Error("chain data answered " + r.status); e.status = r.status; throw e; }
+      const us = await r.json(); take(us); if (us.length < 1000) break;
     }
   };
-  await pull("address_utxos", { _addresses: [t], _extended: true });
-  if ([0, 2, 4, 6].includes(ty)) await pull("credential_utxos", { _payment_credentials: [CG.hex(b.slice(1, 29))], _extended: true });
+  if (ty === 14 || ty === 15) throw new Error("stake addresses (stake1...) can't be read here - paste a receive address (addr1...) or $handle from that wallet");
+  // every address that shares this wallet's payment key, plus the exact address typed
+  const rows = [], seen = new Set(), add = (us) => { for (const u of us) { const k = u.tx_hash + "#" + u.tx_index; if (!seen.has(k)) { seen.add(k); rows.push(u); } } };
+  await page("address_utxos", { _addresses: [t], _extended: true }, add);
+  if ([0, 2, 4, 6].includes(ty)) await page("credential_utxos", { _payment_credentials: [CG.hex(b.slice(1, 29))], _extended: true }, add);
   return [...new Set(rows.flatMap((u) => (u.asset_list || []).filter((a) => a.policy_id === CG.POLICY).map((a) => a.asset_name)))];
 }
 let flexWallets = [];                       // labels of the wallets shown
