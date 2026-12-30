@@ -293,7 +293,10 @@ progress{width:100%;height:10px}
   <div class="row" style="gap:6px;flex-wrap:nowrap;margin-bottom:6px"><input id="flexIn" placeholder="Look at any wallet: addr1... or $handle" aria-label="Wallet address or handle to look through" spellcheck="false" autocomplete="off" style="flex:1;min-width:0"><button class="mini" id="flexGo">Look</button><button class="mini" id="flexMine" hidden>My wallet</button></div>
   <p class="mute" id="flexWho" style="margin:0 0 6px;font-weight:600"></p>
   <div id="flexFilters"><p class="mute">Connect your wallet (top right), or type a wallet above, to see the Cash Grabs' traits.</p></div>
-  <div class="row" style="margin:10px 0"><button class="mini" id="flexCopy">&#128203; Copy image</button><button class="mini" id="flexSave">&#11015;&#65039; Save PNG</button><button class="mini" id="flexNums">#&#65039;&#8419; Copy numbers</button><label class="mute" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="flexLbl" checked style="width:18px;min-height:18px"> numbers on tiles</label><span class="mute" id="flexMsg"></span></div>
+  <div class="row" style="margin:10px 0"><button class="mini" id="flexCopy">&#128203; Copy image</button><button class="mini" id="flexSave">&#11015;&#65039; Save PNG</button><button class="mini" id="flexNums">#&#65039;&#8419; Copy numbers</button><button class="mini" id="flexGif">&#127902;&#65039; Make GIF</button>
+  <label class="mute" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="flexLbl" checked style="width:18px;min-height:18px"> show numbers</label>
+  <label class="mute" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="flexSq" style="width:18px;min-height:18px"> square picture</label>
+  <label class="mute" style="display:inline-flex;gap:6px;align-items:center">GIF speed <select id="flexSpeed" style="min-height:30px"><option value="0.3">fast</option><option value="0.6" selected>normal</option><option value="1.2">slow</option></select></label><span class="mute" id="flexMsg"></span></div>
   <div id="flexGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px"></div>
 </section>
 <style>#flex details.flexcat{border-top:1px solid var(--line);padding:6px 0}#flex details.flexcat summary{cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px}
@@ -1261,9 +1264,12 @@ async function pictureOf(cid, serial, px) {           // a copy the canvas is al
   }
   return null;
 }
-async function gridCanvas(list = gridList(), lblOn = $("gridLbl").checked, msgEl = $("gridMsg"), fixedCols = 0) {
+async function gridCanvas(list = gridList(), lblOn = $("gridLbl").checked, msgEl = $("gridMsg"), fixedCols = 0, square = false) {
   const T = Math.max(48, Math.min(160, Math.floor(Math.sqrt(90 * 160 * 160 / Math.max(1, list.length)) / 8) * 8)), cols = fixedCols || Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 2.2)))), rows = Math.ceil(list.length / cols);
   const cv = document.createElement("canvas"); cv.width = cols * T; cv.height = rows * T;
+  // Dec 29: near-square pictures centre a part-filled last row
+  const oy = 0, lastN = list.length - (rows - 1) * cols,
+    ox = (i) => (square && Math.floor(i / cols) === rows - 1 && lastN < cols ? Math.floor((cols - lastN) * T / 2) : 0);
   const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
   let missing = 0;
   const pics = new Array(list.length).fill(null); let nx = 0, got = 0;
@@ -1271,7 +1277,7 @@ async function gridCanvas(list = gridList(), lblOn = $("gridLbl").checked, msgEl
     if (n && n.img) pics[i] = await pictureOf(n.img, n.serial, T); got++;
     if (got % 10 === 0) msgEl.textContent = `Building the picture... ${got} of ${list.length}`; } }));
   list.forEach((n, i) => {
-    const x = (i % cols) * T, y = Math.floor(i / cols) * T, im = pics[i];
+    const x = (i % cols) * T + ox(i), y = Math.floor(i / cols) * T + oy, im = pics[i];
     if (!n) return;                          // empty spot (twin layout)
     if (im) g.drawImage(im, x + 2, y + 2, T - 4, T - 4); else missing++;
     if (lblOn) {             // Dec 28: label scales with the tile so small tiles still show the Cash Grab
@@ -1283,12 +1289,12 @@ async function gridCanvas(list = gridList(), lblOn = $("gridLbl").checked, msgEl
   });
   return { cv, missing };
 }
-async function copyGrid(list, lblOn, msgEl, cols = 0) {
+async function copyGrid(list, lblOn, msgEl, cols = 0, square = false) {
   msgEl.textContent = "Building the picture (waits for images to finish loading)...";
   // Dec 28: hand the clipboard a promise straight away - browsers only allow copying for a few seconds after the
   // click, and big grids take longer than that to build
   let missing = 0;
-  const pngP = gridCanvas(list, lblOn, msgEl, cols).then(({ cv, missing: m }) => { missing = m; return new Promise((ok) => cv.toBlob(ok, "image/png")); });
+  const pngP = gridCanvas(list, lblOn, msgEl, cols, square).then(({ cv, missing: m }) => { missing = m; return new Promise((ok) => cv.toBlob(ok, "image/png")); });
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": pngP })]);
     msgEl.textContent = "Copied - paste it anywhere." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
@@ -1299,10 +1305,10 @@ async function copyGrid(list, lblOn, msgEl, cols = 0) {
     } catch (e2) { msgEl.textContent = "Your browser blocked copying the picture - use Save PNG instead (you can drag the saved file into Discord or X)."; }
   }
 }
-async function saveGrid(list, lblOn, msgEl, name, cols = 0) {
+async function saveGrid(list, lblOn, msgEl, name, cols = 0, square = false) {
   msgEl.textContent = "Building the picture...";
   try {
-    const { cv, missing } = await gridCanvas(list, lblOn, msgEl, cols);
+    const { cv, missing } = await gridCanvas(list, lblOn, msgEl, cols, square);
     const a = document.createElement("a"); a.download = name; a.href = cv.toDataURL("image/png"); a.click();
     msgEl.textContent = "Saved." + (missing ? ` (${missing} image${missing > 1 ? "s" : ""} hadn't loaded and show black)` : "");
   } catch (e) { msgEl.textContent = "Couldn't build the picture: " + (e.message || e); }
@@ -1421,9 +1427,86 @@ $("flexMine").onclick = () => { flexOwn = null; flexWho = ""; $("flexIn").value 
 $("flexClear").onclick = () => { for (const k in flexSel) delete flexSel[k]; flexRender(); };
 $("flexGrid").addEventListener("error", imgFallback, true);
 $("flexLbl").onchange = () => document.querySelectorAll("#flexGrid .gl").forEach((c) => (c.style.display = $("flexLbl").checked ? "" : "none"));
-const flexPicture = () => { const l = flexList(), c = canvasCols(l.length), p = twinPack(l, c); return [p, p === l ? 0 : c]; };
-$("flexCopy").onclick = () => { const [l, c] = flexPicture(); copyGrid(l, $("flexLbl").checked, $("flexMsg"), c); };
-$("flexSave").onclick = () => { const [l, c] = flexPicture(); saveGrid(l, $("flexLbl").checked, $("flexMsg"), "my-cash-grabs.png", c); };
+// Dec 29: "Square picture" = as close to square as possible with no black space - try widths around the square root
+// and keep the one with the fewest empty spots, then the most square shape
+const nearSquare = (l) => {
+  if (l.length <= 3) return { p: l, c: Math.max(1, l.length) };
+  let best = null; const r = Math.sqrt(l.length);
+  for (let c = Math.max(1, Math.floor(r * 0.6)); c <= Math.ceil(r * 1.6); c++) {
+    const p = twinPack(l, c), rows = Math.ceil(p.length / c), empty = rows * c - p.length + (p.length - l.length), shape = Math.max(c / rows, rows / c);
+    if (shape > 1.5) continue;                                           // keep it close to square
+    if (!best || empty < best.empty || (empty === best.empty && shape < best.shape)) best = { p, c, empty, shape };
+  }
+  return best || { p: twinPack(l, Math.ceil(r)), c: Math.ceil(r) };
+};
+const flexPicture = () => {
+  const l = flexList();
+  if ($("flexSq").checked) { const b = nearSquare(l); return [b.p, b.c, true]; }
+  const c = canvasCols(l.length), p = twinPack(l, c); return [p, p === l ? 0 : c, false];
+};
+$("flexCopy").onclick = () => { const [l, c, sq] = flexPicture(); copyGrid(l, $("flexLbl").checked, $("flexMsg"), c, sq); };
+$("flexSave").onclick = () => { const [l, c, sq] = flexPicture(); saveGrid(l, $("flexLbl").checked, $("flexMsg"), "my-cash-grabs.png", c, sq); };
+$("flexGif").onclick = () => makeGif(flexList(), $("flexLbl").checked, $("flexMsg"));
+
+// ---------- GIF maker (Dec 29): a slideshow of the picked Cash Grabs, one per frame, built right in the browser
+function gifEncode(frames, w, h, delayCs) {   // frames: Uint8ClampedArray RGBA; returns Blob
+  const out = []; const b = (...v) => out.push(...v); const w16 = (v) => b(v & 255, (v >> 8) & 255);
+  b(71, 73, 70, 56, 57, 97); w16(w); w16(h); b(0x70, 0, 0);                                    // GIF89a, no global palette
+  b(0x21, 0xff, 11, ...[..."NETSCAPE2.0"].map((c) => c.charCodeAt(0)), 3, 1, 0, 0, 0);          // loop forever
+  for (const px of frames) {
+    // palette: the 256 most used colours (rounded to 5 bits a channel), everything else to its nearest
+    const cnt = new Map();
+    for (let i = 0; i < px.length; i += 4) { const k = ((px[i] >> 3) << 10) | ((px[i + 1] >> 3) << 5) | (px[i + 2] >> 3); cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const pal = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 256).map(([k]) => k);
+    const idx = new Map(pal.map((k, i) => [k, i])), rgb = pal.map((k) => [(k >> 10) << 3 | 4, ((k >> 5) & 31) << 3 | 4, (k & 31) << 3 | 4]);
+    const near = (k) => { let bi = 0, bd = 1e9; const r = (k >> 10) << 3, g = ((k >> 5) & 31) << 3, bb = (k & 31) << 3;
+      rgb.forEach(([pr, pg, pb], i) => { const d = (pr - r) ** 2 + (pg - g) ** 2 + (pb - bb) ** 2; if (d < bd) { bd = d; bi = i; } }); idx.set(k, bi); return bi; };
+    const ind = new Uint8Array(w * h);
+    for (let i = 0, j = 0; i < px.length; i += 4, j++) { const k = ((px[i] >> 3) << 10) | ((px[i + 1] >> 3) << 5) | (px[i + 2] >> 3); const v = idx.get(k); ind[j] = v === undefined ? near(k) : v; }
+    b(0x21, 0xf9, 4, 0, delayCs & 255, delayCs >> 8, 0, 0);                                      // frame delay
+    b(0x2c); w16(0); w16(0); w16(w); w16(h); b(0x87);                                              // local 256-colour palette
+    for (let i = 0; i < 256; i++) b(...(rgb[i] || [0, 0, 0]));
+    // LZW
+    const minCode = 8, clear = 256, eoi = 257; b(minCode);
+    let dict = new Map(), next = 258, size = 9, cur = 0, nb = 0; const bytes = [];
+    const emit = (c) => { cur |= c << nb; nb += size; while (nb >= 8) { bytes.push(cur & 255); cur >>= 8; nb -= 8; } };
+    emit(clear); let pre = ind[0];
+    for (let i = 1; i < ind.length; i++) {
+      const k = pre * 256 + ind[i], v = dict.get(k);
+      if (v !== undefined) { pre = v; continue; }
+      emit(pre);
+      if (next < 4096) { dict.set(k, next++); if (next > (1 << size) && size < 12) size++; }
+      else { emit(clear); dict = new Map(); next = 258; size = 9; }
+      pre = ind[i];
+    }
+    emit(pre); emit(eoi); if (nb) bytes.push(cur & 255);
+    for (let i = 0; i < bytes.length; i += 255) { const c = bytes.slice(i, i + 255); b(c.length, ...c); }
+    b(0);
+  }
+  b(0x3b);
+  return new Blob([new Uint8Array(out)], { type: "image/gif" });
+}
+async function makeGif(list, lblOn, msgEl) {
+  const MAX = 150, S = 320;
+  if (!list.length) { msgEl.textContent = "Pick some Cash Grabs first."; return; }
+  const use = list.slice(0, MAX), speed = +$("flexSpeed").value || 0.6;
+  msgEl.textContent = `Making the GIF... 0 of ${use.length}`;
+  const cv = document.createElement("canvas"); cv.width = cv.height = S; const g = cv.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = false;
+  const frames = []; let got = 0, nx = 0; const pics = new Array(use.length);
+  await Promise.all(Array.from({ length: 8 }, async () => { while (nx < use.length) { const i = nx++; pics[i] = use[i].img ? await pictureOf(use[i].img, use[i].serial, S) : null; got++; msgEl.textContent = `Making the GIF... ${got} of ${use.length}`; } }));
+  use.forEach((n, i) => {
+    if (!pics[i]) return;
+    g.fillStyle = "#000"; g.fillRect(0, 0, S, S); g.drawImage(pics[i], 0, 0, S, S);
+    if (lblOn) { g.fillStyle = "#0009"; g.fillRect(0, S - 30, S, 30); g.fillStyle = "#fff"; g.font = "bold 18px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("#" + n.serial, S / 2, S - 15); }
+    frames.push(g.getImageData(0, 0, S, S).data);
+  });
+  if (!frames.length) { msgEl.textContent = "Couldn't load the pictures for the GIF - try again in a minute."; return; }
+  await new Promise((r) => setTimeout(r, 30));
+  const blob = gifEncode(frames, S, S, Math.round(speed * 100));
+  const a = document.createElement("a"); a.download = "my-cash-grabs.gif"; a.href = URL.createObjectURL(blob); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  msgEl.textContent = `GIF saved (${frames.length} Cash Grabs, ${(blob.size / 1048576).toFixed(1)} MB).` + (list.length > MAX ? ` Only the first ${MAX} fit in one GIF.` : "");
+}
 let flexRsz; window.addEventListener("resize", () => { clearTimeout(flexRsz); flexRsz = setTimeout(() => { if (flexSel._err && flexSel._err.has("NEAR TWINS")) flexRender(); }, 250); });
 $("flexNums").onclick = () => copyNums(flexList(), $("flexMsg"));
 
@@ -1447,12 +1530,14 @@ async function readTraits(names, progress) {
   await Promise.all(Array.from({ length: Math.min(4, chunks.length) }, async () => { while (next < chunks.length) await fetchChunk(chunks[next++]); }));
   return { traits, imgs };
 }
+// Dec 29: chain metadata points #205920 at a picture nobody serves any more - use the one WayUp / hosky.io show
+const IMG_FIX = { 205920: "QmSMQ9dqtSdoD75EGqXE8hhyuR3qAEpqbBa27MbE2pkAYq" };
 const toNfts = (names, traits, imgs) => names.map((h) => {
     const nm = new TextDecoder().decode(CG.unhex(h)), m = nm.match(/(\d+)\s*$/), serial = m ? +m[1] : 0, tr = traits[h] || {};
     const r = CG.poolsOf(tr, T, serial), ps = new Set();
     for (const p of r.pools) ps.add(MERGE[p] || p);
     const unsure = r.unsure.map((p) => MERGE[p] || p);
-    return { hex: h, serial, img: imgs[h] || "", traits: tr, pools: [...ps].filter((p) => !RETIRED.includes(p)), unsure, noTraits: !Object.keys(tr).length, newTrait: r.unknown.length > 0 };
+    return { hex: h, serial, img: IMG_FIX[serial] || imgs[h] || "", traits: tr, pools: [...ps].filter((p) => !RETIRED.includes(p)), unsure, noTraits: !Object.keys(tr).length, newTrait: r.unknown.length > 0 };
   }).sort((a, b) => a.serial - b.serial);
   $("who").innerHTML = `<span class="ok">Connected</span> - ${nfts.length} Cash Grab${nfts.length === 1 ? "" : "s"} in this wallet`;
   for (const id of ["c2", "c3", "c4", "c6"]) $(id).classList.remove("off");
