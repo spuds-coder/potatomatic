@@ -296,6 +296,7 @@ progress{width:100%;height:10px}
   <div class="row" style="margin:10px 0"><button class="mini" id="flexCopy">&#128203; Copy image</button><button class="mini" id="flexSave">&#11015;&#65039; Save PNG</button><button class="mini" id="flexNums">#&#65039;&#8419; Copy numbers</button><button class="mini" id="flexGridGif" title="The grid as a GIF - animated Cash Grabs move">&#127902;&#65039; Grid GIF</button><button class="mini" id="flexGif" title="One Cash Grab after another">&#127904; Slideshow GIF</button>
   <label class="mute" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="flexLbl" checked style="width:18px;min-height:18px"> show numbers</label>
   <label class="mute" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="flexSq" style="width:18px;min-height:18px"> square picture</label>
+  <label class="mute" style="display:inline-flex;gap:6px;align-items:center" title="Keeps Grid GIFs under Twitter's 15 MB upload limit"><input type="checkbox" id="flexX" checked style="width:18px;min-height:18px"> Twitter ready (under 15 MB)</label>
   <label class="mute" style="display:inline-flex;gap:6px;align-items:center">GIF speed <select id="flexSpeed" hidden><option value="0.04">turbo</option><option value="0.3">fast</option><option value="0.6" selected>normal</option><option value="1.2">slow</option></select></label>
   <span class="spd" id="flexSpd"><button type="button" class="spdbtn" aria-haspopup="listbox" aria-expanded="false" aria-label="GIF speed">normal</button>
     <ul class="spdlist" role="listbox" hidden>
@@ -1714,36 +1715,53 @@ async function animatedGrid(list, lblOn, msgEl, layout, square) {
   const ok = all.filter((n) => anim.has(n.serial) || pic.has(n.serial)), missing = all.length - ok.length;
   if (!ok.length) { msgEl.textContent = "Couldn't load the pictures - try again in a minute."; return; }
   const [lay, c0] = layout(ok); const cols = c0 || Math.max(1, Math.min(ok.length, Math.ceil(Math.sqrt(ok.length * 2.2)))), rows = Math.ceil(lay.length / cols);
-  const T = Math.max(24, Math.min(tileFor(ok.length), Math.floor(MAXW / cols)));
+  const T0 = Math.max(24, Math.min(tileFor(ok.length), Math.floor(MAXW / cols)));
   // timing: step as fine as the fastest animation needs (GIFs play 0.02-0.04 s steps reliably), the loop as long as
   // the longest animation (up to MAXLOOP), and no more than MAXF frames in all
   const fastest = Math.min(100, ...[...anim.values()].flatMap((fr) => fr.map((f) => f.ms)));
   const longest = Math.max(100, ...[...anim.values()].map((fr) => fr.reduce((t, f) => t + f.ms, 0)));
-  const loop = Math.min(MAXLOOP, longest);
-  const STEP = Math.max(40, Math.ceil(Math.max(fastest, loop / MAXF) / 10) * 10);
-  const F = Math.max(1, Math.round(loop / STEP));
-  const cv = document.createElement("canvas"); cv.width = cols * T; cv.height = rows * T;
-  const g = cv.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = false;
-  const gw = new GifWriter(cv.width, cv.height);
+  const loop0 = Math.min(MAXLOOP, longest);
+  const STEP0 = Math.max(40, Math.ceil(Math.max(fastest, loop0 / MAXF) / 10) * 10);
   const frameAt = (fr, t) => { const tot = fr.reduce((s, f) => s + f.ms, 0); let x = t % tot; for (const f of fr) { if (x < f.ms) return f.im; x -= f.ms; } return fr[0].im; };
-  for (let k = 0; k < F; k++) {
-    g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
-    lay.forEach((n, i) => {
-      if (!n) return;
-      const x = (i % cols) * T, y = Math.floor(i / cols) * T, a = anim.get(n.serial), im = a ? frameAt(a, k * STEP) : pic.get(n.serial);
-      if (im) g.drawImage(im, x + 1, y + 1, T - 2, T - 2);
-      if (lblOn && T >= 32) { const fs = Math.max(7, Math.round(T * 0.085)), bh = fs + 4;
-        g.fillStyle = "#0009"; g.fillRect(x + 1, y + T - 1 - bh, T - 2, bh); g.fillStyle = "#fff"; g.font = `bold ${fs}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
-        g.fillText("#" + n.serial, x + T / 2, y + T - 1 - bh / 2 + 0.5); }
-    });
-    gw.add(g.getImageData(0, 0, cv.width, cv.height).data, Math.round(STEP / 10));
-    msgEl.textContent = `Making an animated GIF... frame ${k + 1} of ${F}`;
-    await new Promise((r) => setTimeout(r, 0));
+  // Jan 1: "Twitter ready" keeps the GIF under Twitter's 15 MB limit - if a try would come out too big, it's stopped early and made
+  // again with smaller tiles, choppier timing and a shorter loop (no new downloads needed)
+  const LIMIT = $("flexX") && $("flexX").checked ? 14.5 * 1048576 : Infinity;
+  const build = async (T, STEP, loop, tryNo) => {
+    const F = Math.max(1, Math.round(loop / STEP));
+    const cv = document.createElement("canvas"); cv.width = cols * T; cv.height = rows * T;
+    const g = cv.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = false;
+    const gw = new GifWriter(cv.width, cv.height); let bytes = 0, first = 0;
+    for (let k = 0; k < F; k++) {
+      g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
+      lay.forEach((n, i) => {
+        if (!n) return;
+        const x = (i % cols) * T, y = Math.floor(i / cols) * T, a = anim.get(n.serial), im = a ? frameAt(a, k * STEP) : pic.get(n.serial);
+        if (im) g.drawImage(im, x + 1, y + 1, T - 2, T - 2);
+        if (lblOn && T >= 32) { const fs = Math.max(7, Math.round(T * 0.085)), bh = fs + 4;
+          g.fillStyle = "#0009"; g.fillRect(x + 1, y + T - 1 - bh, T - 2, bh); g.fillStyle = "#fff"; g.font = `bold ${fs}px system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+          g.fillText("#" + n.serial, x + T / 2, y + T - 1 - bh / 2 + 0.5); }
+      });
+      gw.add(g.getImageData(0, 0, cv.width, cv.height).data, Math.round(STEP / 10));
+      bytes = gw.parts.reduce((t, p) => t + p.length, 0); if (k === 0) first = bytes;
+      // the first frame is a full picture, later ones only hold what moved: project the final size from those and stop early if it won't fit
+      if (LIMIT < Infinity && k >= 6 && bytes + (bytes - first) / k * (F - 1 - k) > LIMIT * 1.08) return null;
+      if (bytes > LIMIT) return null;
+      msgEl.textContent = `Making an animated GIF${tryNo ? ` (smaller, to fit Twitter - try ${tryNo + 1})` : ""}... frame ${k + 1} of ${F}`;
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    return gw.blob();
+  };
+  let blob = null, T = T0, STEP = STEP0, loop = loop0, tryNo = 0;
+  while (!(blob = await build(T, STEP, loop, tryNo))) {
+    tryNo++;
+    if (tryNo > 6) { msgEl.textContent = "Couldn't get this grid under 15 MB - try fewer Cash Grabs, or untick Twitter ready."; return; }
+    T = Math.max(24, Math.round(T * 0.8)); STEP = Math.min(200, Math.ceil(STEP * 1.3 / 10) * 10); loop = Math.max(2000, Math.round(loop * 0.75));
   }
-  const blob = gw.blob(), a = document.createElement("a"); a.download = "my-cash-grabs.gif"; a.href = URL.createObjectURL(blob); a.click();
+  const a = document.createElement("a"); a.download = "my-cash-grabs.gif"; a.href = URL.createObjectURL(blob); a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   const stillAnim = ok.filter((n) => isAnimated(n) && !anim.has(n.serial)).length;
   msgEl.textContent = `Grid GIF saved (${(blob.size / 1048576).toFixed(1)} MB${anim.size ? `, ${anim.size} animated` : ", nothing animated in this grid"}).`
+    + (tryNo ? ` Made smaller to fit Twitter's 15 MB limit.` : "")
     + (stillAnim ? ` ${stillAnim} animated one${stillAnim > 1 ? "s" : ""} came out still.` : "") + leftOut(missing);
 }
 const MAX_ANIM_GRID = 300;                     // bigger animated grids would make enormous GIFs - those stay still pictures
