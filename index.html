@@ -1377,8 +1377,8 @@ $("gridCopy").onclick = () => copyGrid(gridList(), $("gridLbl").checked, $("grid
 $("gridSave").onclick = () => saveGrid(gridList(), $("gridLbl").checked, $("gridMsg"), "cash-grabs.png");
 
 // ---------- Flex (Dec 28): pick any mix of traits, see every matching Cash Grab in the wallet as a copyable grid
-const FLEX_FIELDS = [["background", "Background"], ["fur", "Fur"], ["eyes", "Eyes"], ["ear_decoration", "Ear Decoration"], ["hat", "Hat"],
-  ["neck", "Neck"], ["mouth", "Mouth"], ["mouth_decoration", "Mouth Decoration"], ["glasses", "Glasses"], ["frame", "Frame"], ["_count", "Trait Count"], ["_anim", "Animated"], ["_err", "Errors"]];
+const FLEX_FIELDS = [["_anim", "Animated"], ["_err", "Errors"], ["background", "Background"], ["fur", "Fur"], ["eyes", "Eyes"], ["ear_decoration", "Ear Decoration"], ["hat", "Hat"],
+  ["neck", "Neck"], ["mouth", "Mouth"], ["mouth_decoration", "Mouth Decoration"], ["glasses", "Glasses"], ["frame", "Frame"], ["_count", "Trait Count"]];   // Jan 1: Animated and Errors moved to the top
 const TRAIT_KEYS = FLEX_FIELDS.map(([f]) => f).filter((f) => f[0] !== "_");
 // Dec 31: animated traits a Cash Grab has (ANIM_TRAITS is defined further down; read at render time)
 const ANY_ANIM = "ANY ANIMATED TRAIT", FIELD_NAME = Object.fromEntries([["background", "Background"], ["fur", "Fur"], ["eyes", "Eyes"], ["ear_decoration", "Ear Decoration"],
